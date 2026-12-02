@@ -1,0 +1,45 @@
+# QA Pilot app profile. Saved answers so each test only asks about the feature.
+# Never put passwords here: logins are captured with `qa-pilot login <role>`.
+
+app: my-app                 # short id: lowercase letters, digits, dashes
+name: My App                # how reports name the app
+
+environments:
+  staging:
+    url: https://staging.example.com
+    default: true
+  # local:
+  #   url: http://my-app.test
+
+# Hosts QA Pilot must never open, e.g. production. Subdomains are included.
+forbidden_hosts:
+  - example.com
+
+# One entry per kind of user. Remove the whole block if the app needs no login.
+roles:
+  admin:
+    description: Full access
+    login_url: /login
+    check:
+      url: /dashboard                       # a page only a logged-in user can open
+      logged_out_if_url_contains: [/login]  # the app sends logged-out users here
+      # logged_in_text: Sign out            # optional text a logged-in page shows
+default_role: admin
+
+viewport: 1440x900
+
+# Pages or actions to stay away from.
+do_not_touch: []
+#  - Billing > Cancel subscription
+
+# Things a tester should know, e.g. "the first load after a deploy is slow".
+quirks: []
+
+# Kinds of action QA Pilot may do without asking first on these environments.
+# Anything else that deletes, pays, sends or invites is confirmed with the tester.
+allow_without_asking: []
+#  - delete   # e.g. deleting records the test itself created
+
+data:
+  cleanup: ask              # ask | always | never: what to do with records a test created
+  reset_command: null       # optional command that resets test data

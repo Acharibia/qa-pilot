@@ -8,10 +8,12 @@
     "node": ">=20"
   },
   "scripts": {
-    "validate": "claude plugin validate . --strict"
+    "validate": "claude plugin validate . --strict",
+    "test": "node --test tests/"
   },
   "dependencies": {
     "@playwright/cli": "^0.1.25",
-    "@playwright/test": "^1.65.2"
+    "@playwright/test": "^1.65.2",
+    "yaml": "^2.9.1"
   }
 }

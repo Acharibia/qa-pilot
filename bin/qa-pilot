@@ -8,6 +8,9 @@ const pluginRoot = dirname(dirname(realpathSync(fileURLToPath(import.meta.url)))
 /** @type {Record<string, { script: string, summary: string }>} */
 const commands = {
     doctor: { script: 'doctor.mjs', summary: 'Check Node, dependencies and Chromium; --fix installs what is missing' },
+    profile: { script: 'profile.mjs', summary: 'init | validate | show the app profile (qa-pilot.yml)' },
+    login: { script: 'login.mjs', summary: 'Log in by hand in a visible browser and save the session for a role' },
+    session: { script: 'session.mjs', summary: 'Check whether saved logins still work (--all for every role)' },
     version: { script: 'version.mjs', summary: 'Print the qa-pilot, Playwright and playwright-cli versions' },
 };
 
