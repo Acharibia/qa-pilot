@@ -58,6 +58,9 @@ QA Pilot only opens your app's own environments (plus any `allowed_origins` you 
 
 ```bash
 npm install
+npm test                               # the plugin's own tests
 claude plugin validate . --strict      # check the manifests
 claude --plugin-dir .                  # try the plugin without installing it
 ```
+
+`demo-app/` holds Club Fees, a small app with deliberate bugs and an answer key, for measuring how many bugs QA Pilot catches and how many false alarms it raises. See [demo-app/README.md](demo-app/README.md).

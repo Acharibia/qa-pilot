@@ -1,0 +1,42 @@
+# Profile for Club Fees, the demo app used to measure QA Pilot.
+# Copy it into an empty folder (not this one) and change the ports if you run the app elsewhere.
+
+app: club-fees
+name: Club Fees
+
+environments:
+  buggy:
+    url: http://127.0.0.1:4311
+    default: true
+  clean:
+    url: http://127.0.0.1:4310
+
+forbidden_hosts:
+  - example.com
+
+roles:
+  owner:
+    description: Can create invoices, record payments and delete invoices
+    login_url: /sign-in
+    check:
+      url: /invoices
+      logged_out_if_url_contains: [/sign-in]
+  viewer:
+    description: Can only look at invoices
+    login_url: /sign-in
+    check:
+      url: /invoices
+      logged_out_if_url_contains: [/sign-in]
+default_role: owner
+
+viewport: 1440x900
+
+quirks:
+  - All data is kept in memory; restarting the app resets it.
+
+allow_without_asking:
+  - delete
+
+data:
+  cleanup: never
+  reset_command: curl -s -X POST http://127.0.0.1:4311/__reset

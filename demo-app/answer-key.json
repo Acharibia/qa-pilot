@@ -1,0 +1,16 @@
+{
+  "about": "The deliberate bugs in Club Fees with --bugs. score.mjs counts a bug as caught when a failed scenario (app bug) or an 'also noticed' finding matches every pattern in one of its 'match' groups. Patterns are case-insensitive regular expressions. Keep this file away from the folder a test run works in.",
+  "bugs": [
+    { "id": "B1", "area": "Payments", "summary": "A payment larger than the balance is accepted", "match": [["pay", "(more than|larger|greater|exceed|over|negative|balance)"]] },
+    { "id": "B2", "area": "New invoice", "summary": "A zero or negative invoice amount is accepted", "match": [["amount", "(negative|zero|below|less than|-\\d|0\\b)"]] },
+    { "id": "B3", "area": "Search", "summary": "Search is case-sensitive", "match": [["search", "(case|lower|upper|capital)"]] },
+    { "id": "B4", "area": "Pagination", "summary": "Page 2 repeats the last invoice of page 1", "match": [["(page|pagination)", "(repeat|duplicate|twice|again|same invoice|overlap|appears on both)"]] },
+    { "id": "B5", "area": "New invoice / payments", "summary": "Decimal amounts lose their decimals when saved", "match": [["(decimal|cents|pesewas|\\.\\d\\d|round|truncat|fraction)", "(amount|payment|invoice|saved)"]] },
+    { "id": "B6", "area": "New invoice", "summary": "A due date before the issue date is accepted", "match": [["due", "(before|earlier|prior)"]] },
+    { "id": "B7", "area": "Money formatting", "summary": "Amounts show without a thousands separator or two decimals", "match": [["(format|separator|comma|decimal places|two decimals|1,\\d{3}|\\d{4}\\b)", "(amount|money|ghs|balance|currency)"]] },
+    { "id": "B8", "area": "Invoice list", "summary": "The list's balance doesn't change after a payment", "match": [["(list|table|invoices page)", "balance", "(payment|paid|stale|not update|doesn't update|unchanged|still shows)"]] },
+    { "id": "B9", "area": "Search", "summary": "A search with no matches shows an empty table with no message", "match": [["(no match|no results|empty)", "(message|state|blank|nothing|empty table)"]] },
+    { "id": "B10", "area": "Invoice page", "summary": "The invoice page throws a console error and its history request fails with 500", "match": [["(console|typeerror|cannot read)"], ["(history|/api/)", "(500|server error|fail)"]] },
+    { "id": "B11", "area": "Permissions", "summary": "A viewer can see the Delete button and delete invoices", "match": [["viewer", "delet"]] }
+  ]
+}
