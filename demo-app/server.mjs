@@ -111,13 +111,16 @@ function signInPage(error = '', email = '') {
 
 function invoiceList(request, user, url) {
     const search = (url.searchParams.get('search') ?? '').trim();
-    const pageNumber = Math.max(1, Number(url.searchParams.get('page')) || 1);
+    const requestedPage = Math.max(1, Number(url.searchParams.get('page')) || 1);
     // B3: search is case-sensitive.
     const matches = invoices.filter((invoice) => (withBugs ? invoice.club.includes(search) : invoice.club.toLowerCase().includes(search.toLowerCase())));
+    const pages = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
+    // B12: with bugs, a page past the end is shown as asked ("31–23 of 23, Page 4 of 3") instead of the last page.
+    const pageNumber = withBugs ? requestedPage : Math.min(requestedPage, pages);
     // B4: page 2 onwards starts one row early, repeating the last invoice of the page before.
     const start = (pageNumber - 1) * PAGE_SIZE - (withBugs && pageNumber > 1 ? 1 : 0);
     const rows = matches.slice(start, start + PAGE_SIZE);
-    const pages = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
+
     const from = matches.length === 0 ? 0 : (pageNumber - 1) * PAGE_SIZE + 1;
     const to = Math.min(pageNumber * PAGE_SIZE, matches.length);
     const query = (number) => `?${new URLSearchParams({ ...(search ? { search } : {}), page: String(number) })}`;

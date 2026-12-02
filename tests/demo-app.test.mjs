@@ -110,6 +110,11 @@ const checks = {
         await page.goto(`${url}/invoices/4`);
         return (await pageError) && (await failedRequest);
     },
+    async B12({ open, url }) {
+        const page = await open('owner@demo.test');
+        await page.goto(`${url}/invoices?page=4`);
+        return page.getByText('Page 4 of 3').isVisible();
+    },
     async B11({ open, url }) {
         const page = await open('viewer@demo.test');
         await page.goto(`${url}/invoices/5`);

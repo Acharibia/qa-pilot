@@ -126,6 +126,18 @@
           "delet"
         ]
       ]
+    },
+    {
+      "id": "B12",
+      "area": "Pagination",
+      "summary": "A page number past the end shows a nonsense range instead of the last page",
+      "match": [
+        [
+          "page",
+          "(past the end|out of range|beyond|nonsense|of \\d+ of|page \\d+ of \\d+|\\d+\u2013\\d+ of \\d+)",
+          "(4 of 3|31|invalid|nonsense|wrong|past|beyond|out of range)"
+        ]
+      ]
     }
   ]
 }

@@ -1,6 +1,6 @@
 # Club Fees: measuring QA Pilot
 
-Club Fees is a small invoices app with a sign-in page, a searchable list split into pages, forms to create invoices and record payments, and deleting. It runs clean, or with 11 deliberate bugs listed in `answer-key.json`. Running QA Pilot against the buggy version shows how many real bugs it finds and how many false alarms it raises. `tests/demo-app.test.mjs` proves each bug appears only in the buggy version.
+Club Fees is a small invoices app with a sign-in page, a searchable list split into pages, forms to create invoices and record payments, and deleting. It runs clean, or with 12 deliberate bugs listed in `answer-key.json`. Running QA Pilot against the buggy version shows how many real bugs it finds and how many false alarms it raises. `tests/demo-app.test.mjs` proves each bug appears only in the buggy version.
 
 ## Measure a change to the plugin
 
@@ -37,4 +37,4 @@ Add each score to [scores.md](scores.md), so a change that makes QA Pilot miss m
 
 ## The bugs
 
-See `answer-key.json`. In short: overpayments accepted, negative amounts accepted, case-sensitive search, a repeated row across pages, decimals dropped, due dates before issue dates accepted, money without separators or two decimals, a stale balance in the list, no empty-search message, a console error with a failing request, and viewers able to delete.
+See `answer-key.json`. In short: overpayments accepted, negative amounts accepted, case-sensitive search, a repeated row across pages, decimals dropped, due dates before issue dates accepted, money without separators or two decimals, a stale balance in the list, no empty-search message, a console error with a failing request, viewers able to delete, and a nonsense range for a page past the end.
