@@ -14,7 +14,7 @@ A Claude Code plugin for QA testers. Give it a URL and a feature, answer a few q
 In Claude Code:
 
 ```
-/plugin marketplace add <github-org>/qa-pilot
+/plugin marketplace add Acharibia/qa-pilot
 /plugin install qa-pilot@qa-pilot
 ```
 

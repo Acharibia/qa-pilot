@@ -7,5 +7,13 @@
     "name": "Marshall Achabs"
   },
   "license": "MIT",
-  "keywords": ["qa", "testing", "playwright", "chromium", "e2e"]
+  "keywords": [
+    "qa",
+    "testing",
+    "playwright",
+    "chromium",
+    "e2e"
+  ],
+  "homepage": "https://github.com/Acharibia/qa-pilot",
+  "repository": "https://github.com/Acharibia/qa-pilot"
 }
