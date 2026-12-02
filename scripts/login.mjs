@@ -1,16 +1,25 @@
 import { chmodSync, existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { parseArgs } from './lib/args.mjs';
-import { environmentUrl, loadProfile, ProfileError, resolveEnvironment, resolveRole, sessionPath } from './lib/profile.mjs';
+import { createSessionProbe, watchLogin } from './lib/login-watch.mjs';
+import {
+    DEFAULT_LOGGED_OUT_MARKERS,
+    environmentUrl,
+    loadProfile,
+    ProfileError,
+    resolveEnvironment,
+    resolveRole,
+    sessionPath,
+} from './lib/profile.mjs';
 import { checkSession, loadChromium, parseViewport } from './lib/session.mjs';
 
 const DEFAULT_TIMEOUT_MINUTES = 10;
-const SNAPSHOT_INTERVAL_MS = 1_000;
 
 /**
- * Opens a visible Chromium window on the role's login page, lets the tester log in by hand
- * (SSO and MFA included), and saves the session when they close the window. The session's
- * contents are never printed.
+ * Opens a visible Chromium window on the role's login page and lets the tester log in by
+ * hand (SSO and MFA included). When the role has a check page, the window closes by itself
+ * once the tester is logged in; otherwise, or as a fallback, closing the window saves the
+ * session. The session's contents are never printed.
  *
  * Usage: qa-pilot login [role] [--env name] [--profile path] [--timeout minutes] [--json]
  *
@@ -40,57 +49,44 @@ export async function run({ pluginRoot, args }) {
     const timeoutMinutes = Number(flags.timeout) > 0 ? Number(flags.timeout) : DEFAULT_TIMEOUT_MINUTES;
     const sessionFile = sessionPath(profile.app, environmentName, roleName);
     const loginUrl = environmentUrl(environment, role.login_url ?? '/');
+    // Without an explicit check page, "logged in" can't be told apart from a public page,
+    // so the tester closes the window themselves.
+    const canAutoClose = Boolean(role.check?.url);
 
     output.progress(
         `A Chromium window is opening on ${loginUrl}.\n` +
-            `Log in as "${roleName}" on ${environmentName}, then close the window to save the session ` +
-            `(waiting up to ${timeoutMinutes} minutes).`,
+            (canAutoClose
+                ? `Log in as "${roleName}" on ${environmentName}; the window closes by itself once you're in.`
+                : `Log in as "${roleName}" on ${environmentName}, then close the window to save the session.`) +
+            ` (Waiting up to ${timeoutMinutes} minutes.)`,
     );
 
+    mkdirSync(dirname(sessionFile), { recursive: true, mode: 0o700 });
     const browser = await loadChromium(pluginRoot).launch({ headless: false });
     const context = await browser.newContext({ viewport: parseViewport(profile.viewport) });
     const page = await context.newPage();
 
-    /** @type {any} */
-    let latestState = null;
-    let isFinished = false;
-    const snapshot = async () => {
-        if (isFinished) {
-            return;
-        }
-        try {
-            latestState = await context.storageState({ indexedDB: true });
-        } catch {
-            // The window is closing; keep the last good snapshot.
-        }
-    };
-
-    const finished = new Promise((resolveFinished) => {
-        const finish = async (reason) => {
-            if (isFinished) {
-                return;
-            }
-            await snapshot();
-            isFinished = true;
-            resolveFinished(reason);
-        };
-        context.on('page', (newPage) => newPage.on('close', () => context.pages().length === 0 && finish('closed')));
-        page.on('close', () => context.pages().length === 0 && finish('closed'));
-        browser.on('disconnected', () => finish('closed'));
-        // unref: a pending timeout must not keep the process alive once the login is saved.
-        setTimeout(() => finish('timeout'), timeoutMinutes * 60_000).unref();
+    const watcher = watchLogin({
+        browser,
+        context,
+        timeoutMs: timeoutMinutes * 60_000,
+        loggedOutMarkers: role.check?.logged_out_if_url_contains ?? DEFAULT_LOGGED_OUT_MARKERS,
+        probe: canAutoClose
+            ? createSessionProbe({ pluginRoot, probeFile: `${sessionFile}.probe`, environment, role, viewport: profile.viewport })
+            : undefined,
     });
 
-    const ticker = setInterval(snapshot, SNAPSHOT_INTERVAL_MS);
     await page.goto(loginUrl, { waitUntil: 'domcontentloaded' }).catch((error) => {
         output.progress(`Could not open ${loginUrl}: ${error.message.split('\n')[0]}. Navigate there in the window.`);
     });
 
-    const reason = await finished;
-    clearInterval(ticker);
+    const { reason, state } = await watcher.outcome;
+    if (reason === 'logged-in') {
+        output.progress('✓ Logged in; closing the window.');
+    }
     await browser.close().catch(() => {});
 
-    if (!latestState || (latestState.cookies.length === 0 && latestState.origins.length === 0)) {
+    if (!state || (state.cookies.length === 0 && state.origins.length === 0)) {
         return output.fail(
             reason === 'timeout'
                 ? `Nothing was saved: the window was open for ${timeoutMinutes} minutes without a login.`
@@ -98,17 +94,17 @@ export async function run({ pluginRoot, args }) {
         );
     }
 
-    mkdirSync(dirname(sessionFile), { recursive: true, mode: 0o700 });
     const candidateFile = `${sessionFile}.new`;
-    writeFileSync(candidateFile, JSON.stringify(latestState), { mode: 0o600 });
+    writeFileSync(candidateFile, JSON.stringify(state), { mode: 0o600 });
     chmodSync(candidateFile, 0o600);
 
     const status = await checkSession({ pluginRoot, sessionFile: candidateFile, environment, role, viewport: profile.viewport });
     const hadSession = existsSync(sessionFile);
+    const isSaved = status.status === 'valid' || !hadSession;
 
     // A login that didn't work never replaces one that may still work. With nothing saved
     // before, it is kept so the tester can fix the profile's check and recheck without logging in again.
-    if (status.status === 'valid' || !hadSession) {
+    if (isSaved) {
         renameSync(candidateFile, sessionFile);
     } else {
         rmSync(candidateFile, { force: true });
@@ -118,8 +114,8 @@ export async function run({ pluginRoot, args }) {
         app: profile.app,
         environment: environmentName,
         role: roleName,
-        saved: status.status === 'valid' || !hadSession,
-        keptPrevious: status.status !== 'valid' && hadSession,
+        saved: isSaved,
+        keptPrevious: !isSaved,
         endedBy: reason,
         check: status,
     });
@@ -156,7 +152,7 @@ function createOutput(asJson) {
                 console.log(`✓ Checked: logged in at ${result.check.landedOn}`);
                 return 0;
             }
-            const why = result.endedBy === 'timeout' ? 'time ran out before the window was closed; ' : '';
+            const why = result.endedBy === 'timeout' ? 'time ran out before you logged in; ' : '';
             console.log(`✗ The login didn't work: ${why}${result.check.reason ?? result.check.status}.`);
             console.log(
                 result.keptPrevious
