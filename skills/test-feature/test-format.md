@@ -29,17 +29,47 @@ test.describe('Searching clubs', () => {
   - When checking an element's text, use a locator that doesn't contain that text (a role, label or test id). Otherwise use `toBeVisible`.
 - Names of records the test creates must be unique on every run: `` const name = `QA ${Date.now()} Invoice`; `` rather than the run's fixed name.
 - Never use `waitForTimeout`, `networkidle`, `test.only` or `test.skip`, and avoid `if` statements in tests.
+- **After a save that should be refused, wait for the save's response before checking for messages.** Otherwise the check can pass on the page as it was before the save:
+  ```ts
+  const saved = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().endsWith('/cases'));
+  await page.getByRole('button', { name: 'Open case' }).click();
+  await saved;
+  await expect(page.getByRole('dialog').getByText('Say what the case is about.')).toBeVisible();
+  ```
+- **Check messages by their exact text**, as the app words them (from the page, or the app's code if the tester has it). A loose pattern such as `/required|choose/i` matches a "Choose…" placeholder and passes when it shouldn't.
+- Choose things the way a user does. If only the keyboard works (a bug), the bug's test uses the mouse, and other tests that need that step use the keyboard, with a comment pointing to the bug's test.
+- Upload files with `setInputFiles` on the upload's file input, using the sample files copied next to the tests: copy the ones the tests need from `qa-pilot fixtures` into `qa/tests/<feature>/files/` and use `join(__dirname, 'files', 'sample.pdf')`.
+
+## Shared steps
+
+When several tests need the same set-up, such as creating the record they work on, put it in a helper file in the feature's folder (for example `qa/tests/<feature>/helpers.ts`, not ending in `.spec.ts`) and import it. Each test still creates its own data, with a unique name, and never depends on another test having run first. Keep assertions that a scenario promises in the test itself, not in a helper, so the scenario can be read in one file.
+
+```ts
+// qa/tests/discipline-cases/helpers.ts
+import { expect, type Page } from '@playwright/test';
+
+export const uniqueName = (what: string): string => `QA ${Date.now()} ${what}`;
+
+export async function openCase(page: Page, summary: string): Promise<void> {
+    await page.getByRole('button', { name: 'Open a case' }).click();
+    await page.getByRole('textbox', { name: 'What it is about' }).fill(summary);
+    await page.getByRole('button', { name: 'Open case' }).click();
+    await expect(page).toHaveURL(/\/cases\/\d+$/);
+}
+```
 
 ## A test for a known bug
 
-When the scenario found an app bug, the test asserts what **should** happen and is marked as an expected failure:
+When the scenario found an app bug, the test asserts what **should** happen and is marked as an expected failure. Mark the assertion that shows the bug with `// bug: <what it shows>` at the end of its line or on the line above it:
 
 ```ts
 test('overpayment-is-rejected', async ({ page }) => {
     test.fail(true, 'Known bug: a payment larger than the amount owed is accepted (QA Pilot run 20261202-1430-invoice-payments)');
     // 1. …
-    await expect(page.getByRole('alert')).toHaveText(/can't be more than/);
+    await expect(page.getByRole('alert')).toHaveText(/can't be more than/); // bug: the overpayment is accepted
 });
 ```
+
+`qa-pilot rerun` checks that the test failed on that line. If it failed anywhere else, for example at an earlier step, it reports `known-bug-elsewhere`, because the test then says nothing about the bug.
 
 It passes while the bug is there. When the bug is fixed, `qa-pilot rerun` reports it as `known-bug-now-passes`. That's the signal to confirm the fix and, with the tester's agreement, remove the `test.fail` line.

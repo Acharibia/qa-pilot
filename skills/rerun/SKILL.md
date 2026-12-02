@@ -9,12 +9,13 @@ Always run QA Pilot commands with the plugin's data folder:
 `QA_PILOT_DATA="${CLAUDE_PLUGIN_DATA}" qa-pilot <command>`
 
 1. `qa-pilot profile show` to confirm the app. If the tester named a feature, use its folder name under `qa/tests/`. With no feature named, rerun everything.
-2. If a feature's tests create records (look for names built with `Date.now()`), tell the tester that a rerun creates them again, and go ahead unless they object.
-3. `qa-pilot rerun [feature …]`. Add `--headed` if the tester wants to watch, and `--env <name>` for another environment. If a saved login has expired, refresh it with `/qa-pilot:login` and run again.
+2. If a feature's tests create records (`createsData` in `qa/tests/<feature>/qa-pilot.json`, or names built with `Date.now()`), tell the tester what a rerun creates, especially records the app can't delete, and go ahead unless they object. With `--repeat`, multiply it.
+3. `qa-pilot rerun [feature …]`. Add `--headed` if the tester wants to watch, and `--env <name>` for another environment. To look at one test closely, `qa-pilot rerun <feature> --test <name> --trace`. If a saved login has expired, refresh it with `/qa-pilot:login` and run again.
 4. For each feature, read `tests[]` in the JSON. `before` is what the scenario did in the QA run the test came from. Tell the tester:
    - **passed**: still works.
    - **failing**, when `before` was `passed`: something changed. Work out whether it's the app or the test (see below).
-   - **known-bug**: the bug found earlier is still there.
+   - **known-bug**: the bug found earlier is still there (the test failed at its `// bug:` line).
+   - **known-bug-elsewhere**: a bug's test failed, but not at its `// bug:` line (`failedAt` says where), so it says nothing about the bug. Usually a step before it changed: treat it like a failing test (below). `bugCheck` explains.
    - **known-bug-now-passes**: the bug looks fixed. Offer to confirm it and, if the tester agrees, remove the `test.fail(…)` line and run `qa-pilot rerun <feature> --repeat 3`. Report "fix verified" when all three attempts pass.
    - **flaky**: the outcome changed between attempts. Say so; don't call it a bug or a pass.
 

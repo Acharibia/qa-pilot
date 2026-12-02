@@ -31,7 +31,7 @@ before(async () => {
     writeFileSync(join(folder, 'qa-pilot.yml'), `app: demo\nenvironments:\n  local:\n    url: http://127.0.0.1:${server.address().port}\n`);
     const tests = join(folder, 'qa', 'tests', 'clubs');
     mkdirSync(tests, { recursive: true });
-    writeFileSync(join(tests, 'qa-pilot.json'), JSON.stringify({ feature: 'Clubs', role: null, environment: 'local', startPath: '/clubs', lastRun: null }));
+    writeFileSync(join(tests, 'qa-pilot.json'), JSON.stringify({ feature: 'Clubs', role: null, environment: 'local', startPath: '/clubs', lastRun: null, createsData: 'nothing; it only reads' }));
     writeFileSync(
         join(tests, 'clubs.spec.ts'),
         `// spec: specs/clubs.plan.md
@@ -50,6 +50,12 @@ test.describe('Clubs', () => {
     });
     test('known-bug-still-there', async ({ page }) => {
         test.fail(true, 'Known bug: the fix banner never shows (QA Pilot run demo)');
+        await expect(page.getByText('Fixed')).toBeVisible({ timeout: 1000 }); // bug: the banner never shows
+    });
+    test('known-bug-fails-earlier', async ({ page }) => {
+        test.fail(true, 'Known bug: the fix banner never shows (QA Pilot run demo)');
+        await expect(page.getByRole('heading', { name: 'Fixtures' })).toBeVisible({ timeout: 1000 });
+        // bug: the banner never shows
         await expect(page.getByText('Fixed')).toBeVisible({ timeout: 1000 });
     });
     test('known-bug-now-fixed', async ({ page }) => {
@@ -73,8 +79,13 @@ describe('qa-pilot rerun', () => {
             'lists-clubs': 'passed',
             'shows-teams-heading': 'failing',
             'known-bug-still-there': 'known-bug',
+            'known-bug-fails-earlier': 'known-bug-elsewhere',
             'known-bug-now-fixed': 'known-bug-now-passes',
         });
+        const earlier = feature.tests.find((test) => test.title === 'known-bug-fails-earlier');
+        assert.match(earlier.failedAt, /clubs\.spec\.ts:\d+$/);
+        assert.match(earlier.bugCheck, /not at the line marked/);
+        assert.equal(feature.createsData, 'nothing; it only reads');
         assert.match(feature.tests.find((test) => test.title === 'shows-teams-heading').error, /Teams/);
         assert.ok(existsSync(join(folder, feature.report)), "Playwright's HTML report is kept");
     });
@@ -87,6 +98,17 @@ describe('qa-pilot rerun', () => {
         assert.equal(feature.tests.length, 1);
         assert.deepEqual(feature.tests[0].attempts, ['passed', 'passed']);
         assert.equal(feature.tests[0].outcome, 'passed');
+    });
+
+    it('runs one test by name, with a trace', { timeout: 120_000 }, async () => {
+        const result = await qaPilot('rerun', 'clubs', '--test', 'known-bug-still-there', '--trace');
+        const [feature] = result.json.features;
+        assert.deepEqual(
+            feature.tests.map((test) => [test.title, test.outcome]),
+            [['known-bug-still-there', 'known-bug']],
+        );
+        const missing = await qaPilot('rerun', 'clubs', '--test', 'no-such-test');
+        assert.match(missing.json.features[0].error, /No test called "no-such-test"/);
     });
 
     it('names the features that have tests when asked for one that has none', async () => {

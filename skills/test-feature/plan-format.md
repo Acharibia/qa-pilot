@@ -42,6 +42,7 @@ Plans follow Playwright's own test-plan format (used by its planner, generator a
 ## Test data
 
 - <Records the run creates, and the naming used, e.g. "an invoice named 'QA 20261202-1430 Invoice'">
+- <Records the app can't delete, e.g. "cases can't be deleted, so each run of the saved tests leaves about 10 more">
 ```
 
 Rules:

@@ -1,6 +1,14 @@
 # results.json format
 
-Write `<run folder>/results.json` as one JSON object in this shape. Paths are relative to the run folder. Use `null` for anything that doesn't apply; don't leave fields out.
+A run's results are kept in parts while it goes, and `qa-pilot report` (or `qa-pilot results build`) puts them together as `results.json`:
+
+- `<run folder>/scenarios/<id>.json`: one scenario, written as soon as it finishes, in the shape of one entry of `scenarios` below.
+- `<run folder>/notes.json`: everything else you write, as `{ "input": …, "otherFindings": […], "notCovered": […], "createdData": […] }`. Write `input` once the plan is approved, and the rest as you go.
+- `run`, `plan` and `summary` are filled in from the run itself, so the counts always agree with the scenarios.
+
+Edit the parts, not `results.json`, which is rebuilt each time. `qa-pilot results status` lists which planned scenarios are saved and which are left.
+
+The whole file looks like this. Paths are relative to the run folder. Use `null` for anything that doesn't apply; don't leave fields out.
 
 ```json
 {
@@ -73,6 +81,7 @@ Write `<run folder>/results.json` as one JSON object in this shape. Paths are re
         "actual": "The payment is saved and the balance shows GHS -200.00",
         "stepsToReproduce": ["Open an invoice with GHS 500.00 owed", "Record a payment of GHS 700.00", "Save"],
         "suspectedCause": "A guess, clearly marked: POST /payments returns 200 without checking the amount owed",
+        "alsoAffects": "Probably every form that records money against an invoice, such as refunds, since they share the payment rules",
         "evidence": {
           "screenshots": ["screenshots/2.3-03.png"],
           "console": [],
@@ -102,6 +111,9 @@ Values:
 - `test`: the generated test and how its check went: `stable` (passed every attempt), `flaky`, `failing` (couldn't be made to pass without weakening it) or `known-bug` (an app bug's test, marked `test.fail`); `null` when the scenario got no test.
 - `duplicateOf`: for a failure whose cause an earlier scenario already reported, that scenario's id (for example `"1.1"`); its `failure.summary` says where else it shows. Leave it out or `null` otherwise.
 - `blockedReason`: why a blocked scenario couldn't finish; `null` otherwise.
+- `failure.alsoAffects`: when the cause sits in something shared (a component, widget, layout or rule), where else it probably shows, as a short guess; `null` or left out otherwise.
+- `steps[].status`: `passed`, `failed`, `skipped` or `not-reached` (an earlier step failed, so this one never ran; its `screenshot` is `null`).
+- `failure.evidence.network` and `.console`: copy the entries `qa-pilot evidence finish` printed (`failedRequests`, `consoleErrors`) for the requests and errors that show this failure.
 - `summary` counts must match the scenarios' statuses.
 - `suspectedCause` always starts by saying it is a guess.
 - Check the file with `qa-pilot report --check --run <run folder>`; `qa-pilot report` refuses results that don't match this format.

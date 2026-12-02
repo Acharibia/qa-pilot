@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { evaluate } from '../scripts/guard.mjs';
+import { cdTargets, evaluate } from '../scripts/guard.mjs';
 
 const pluginRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const cwd = mkdtempSync(join(tmpdir(), 'qa-pilot-guard-'));
@@ -58,5 +58,18 @@ describe('guard', () => {
         const allowed = runHook({ tool_name: 'Bash', tool_input: { command: 'ls' }, cwd });
         assert.equal(allowed.stdout, '');
         assert.equal(runHook('not json').status, 0, 'bad input fails open');
+    });
+});
+
+describe('guard: finding the open run', () => {
+    it('follows a cd in the command when Claude Code runs in another folder', () => {
+        const elsewhere = mkdtempSync(join(tmpdir(), 'qa-pilot-elsewhere-'));
+        const command = `cd ${join(cwd, 'qa')} && playwright-cli -s=tw-1 goto https://evil.example.com/`;
+        const reason = evaluate({ tool_name: 'Bash', tool_input: { command }, cwd: elsewhere }, { authDirectories });
+        assert.match(reason ?? '', /outside the app/);
+    });
+
+    it('reads cd targets, quoted or with ~', () => {
+        assert.deepEqual(cdTargets('cd "/tmp/a b" && cd ~/qa && ls', '/'), [join(process.env.HOME, 'qa'), '/tmp/a b']);
     });
 });

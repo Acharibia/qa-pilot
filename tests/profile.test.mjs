@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { isForbiddenHost, loadProfile, ProfileError, resolveEnvironment, resolveRole, validateProfile } from '../scripts/lib/profile.mjs';
+import { findProfileFile, hiddenSelectorsFor, isForbiddenHost, loadProfile, ProfileError, resolveEnvironment, resolveRole, validateProfile } from '../scripts/lib/profile.mjs';
 
 const validProfile = () => ({
     app: 'agorro',
@@ -71,5 +71,31 @@ describe('loadProfile', () => {
         writeFileSync(path, 'app: Bad Name\nenvironments: {}\n');
 
         assert.throws(() => loadProfile(path), (error) => error instanceof ProfileError && /app must be/.test(error.message) && /environments must list/.test(error.message));
+    });
+});
+
+describe('findProfileFile', () => {
+    it('finds qa-pilot.yml in the folder or any folder above it', () => {
+        const app = mkdtempSync(join(tmpdir(), 'qa-pilot-find-'));
+        writeFileSync(join(app, 'qa-pilot.yml'), 'app: demo\n');
+        const runFolder = join(app, 'qa', 'runs', '20261202-1735-cases');
+        mkdirSync(runFolder, { recursive: true });
+
+        assert.equal(findProfileFile(undefined, runFolder), join(app, 'qa-pilot.yml'));
+        assert.equal(findProfileFile('elsewhere.yml', runFolder), join(process.cwd(), 'elsewhere.yml'), 'the --profile flag wins');
+    });
+});
+
+describe('hidden overlays', () => {
+    it("hides development overlays unless turned off, plus the profile's own", () => {
+        assert.deepEqual(hiddenSelectorsFor({ hide_selectors: ['#chat'] }), ['[class*="herd-badge"]', '#chat']);
+        assert.deepEqual(hiddenSelectorsFor({ hide_dev_overlays: false }), []);
+    });
+
+    it('refuses settings of the wrong kind', () => {
+        const problems = validateProfile({ ...validProfile(), hide_selectors: '#chat', hide_dev_overlays: 'yes', ignore_requests: [''] });
+        assert.ok(problems.includes('hide_selectors must be a list of text'));
+        assert.ok(problems.includes('ignore_requests must be a list of text'));
+        assert.ok(problems.includes('hide_dev_overlays must be true or false'));
     });
 });

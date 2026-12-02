@@ -1,5 +1,5 @@
 // Managed by QA Pilot: rewritten at the start of every run, so changes here are lost.
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, writeFileSync } from 'node:fs';
 import { test as base, expect, type Request } from '@playwright/test';
 
 export { expect };
@@ -7,6 +7,7 @@ export { expect };
 const list = (value: string | undefined) => (value ?? '').split(',').map((item) => item.trim()).filter(Boolean);
 const allowedOrigins = list(process.env.QA_PILOT_ALLOWED_ORIGINS);
 const forbiddenHosts = list(process.env.QA_PILOT_FORBIDDEN_HOSTS).map((host) => host.toLowerCase().replace(/^\*\./, ''));
+const hiddenSelectors: string[] = JSON.parse(process.env.QA_PILOT_HIDE_SELECTORS || '[]');
 
 function isForbiddenHost(hostname: string): boolean {
     const host = hostname.toLowerCase();
@@ -62,7 +63,31 @@ export const test = base.extend<{ startPath: string }>({
             return route.fallback();
         });
 
-        await page.goto(startPath);
+        if (hiddenSelectors.length > 0) {
+            // Development overlays (such as Herd's badge) cover the app's buttons and clash with its names; tests never see them.
+            await page.context().addInitScript((css: string) => {
+                const add = () => {
+                    if (document.getElementById('qa-pilot-hidden')) {
+                        return;
+                    }
+                    const style = document.createElement('style');
+                    style.id = 'qa-pilot-hidden';
+                    style.textContent = css;
+                    (document.head ?? document.documentElement).appendChild(style);
+                };
+                if (document.documentElement) {
+                    add();
+                } else {
+                    document.addEventListener('DOMContentLoaded', add);
+                }
+            }, `${hiddenSelectors.join(',\n')} { display: none !important; }`);
+        }
+
+        const response = await page.goto(startPath);
+        if (process.env.QA_PILOT_START_FILE) {
+            // QA Pilot reads this to tell a missing permission or an expired login from a working start page.
+            writeFileSync(process.env.QA_PILOT_START_FILE, JSON.stringify({ status: response?.status() ?? null, url: page.url() }));
+        }
         await use(page);
     },
 });

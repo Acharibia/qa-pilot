@@ -5,7 +5,7 @@
 // Claude why. It never blocks anything outside QA Pilot's concerns and fails open on errors.
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 /** playwright-cli commands that would hand Claude cookies or a whole session. */
 const SECRET_COMMANDS = ['state-save', 'state-load', 'cookie-list', 'cookie-get'];
@@ -52,7 +52,7 @@ export function evaluate(input, { authDirectories }) {
     if (!NAVIGATION_COMMANDS.some((name) => words.includes(name))) {
         return null;
     }
-    const run = readActiveRun(input.cwd);
+    const run = readActiveRun([...cdTargets(command, input.cwd), input.cwd]);
     for (const match of command.matchAll(/https?:\/\/[^\s'"`)]+/g)) {
         let url;
         try {
@@ -74,18 +74,49 @@ export function evaluate(input, { authDirectories }) {
 }
 
 /**
+ * The folders a command changes into with cd, so the guard finds the run the command acts
+ * on even when Claude Code was started somewhere else.
+ *
+ * @param {string} command
  * @param {string | undefined} cwd
+ * @returns {string[]}
+ */
+export function cdTargets(command, cwd) {
+    const targets = [];
+    for (const match of command.matchAll(/(?:^|[;&|]\s*|\s)cd\s+("[^"]+"|'[^']+'|[^\s;&|]+)/g)) {
+        const raw = match[1].replace(/^["']|["']$/g, '');
+        const expanded = raw === '~' || raw.startsWith('~/') ? join(homedir(), raw.slice(1)) : raw;
+        targets.push(resolve(cwd ?? process.cwd(), expanded));
+    }
+    return targets.reverse();
+}
+
+/**
+ * The open run for the first of these folders that is inside a QA Pilot app folder, looking
+ * in each folder and the ones above it.
+ *
+ * @param {(string | undefined)[]} folders
  * @returns {Record<string, any> | null}
  */
-function readActiveRun(cwd) {
-    if (!cwd) {
-        return null;
-    }
-    for (const candidate of [join(cwd, 'qa', '.active-run.json'), join(cwd, '.active-run.json'), join(cwd, '..', '.active-run.json')]) {
-        try {
-            return JSON.parse(readFileSync(candidate, 'utf8'));
-        } catch {
-            // Try the next place.
+function readActiveRun(folders) {
+    for (const start of folders) {
+        if (!start) {
+            continue;
+        }
+        let folder = resolve(start);
+        while (true) {
+            for (const candidate of [join(folder, 'qa', '.active-run.json'), join(folder, '.active-run.json')]) {
+                try {
+                    return JSON.parse(readFileSync(candidate, 'utf8'));
+                } catch {
+                    // Try the next place.
+                }
+            }
+            const parent = dirname(folder);
+            if (parent === folder) {
+                break;
+            }
+            folder = parent;
         }
     }
     return null;

@@ -2,7 +2,7 @@
 
 A Claude Code plugin for QA testers. Give it a URL and a feature, answer a few questions, and Claude tests the feature in Chromium. You get a report an engineer can act on and a Playwright test you can rerun.
 
-> Status: early development (v0.4). Setup, app profiles, logins, feature test runs, reports, and rerunnable Playwright tests work.
+> Status: early development (v0.6). Setup, app profiles, logins, feature test runs that can be resumed, reports, and rerunnable Playwright tests work.
 
 ## Requirements
 
@@ -36,11 +36,15 @@ Then run `/qa-pilot:login` for each kind of user. A Chromium window opens on the
 
 ## Test a feature
 
-Run `/qa-pilot:test-feature`, or just say what to test, for example "test club search on the clubs page". Claude looks around the feature, proposes test cases and waits for your go-ahead. Then it runs each case in a Chromium window you can watch: you can say "pause" at any time and do a step yourself. It asks before deleting, paying, sending or inviting anything.
+Run `/qa-pilot:test-feature`, or just say what to test, for example "test club search on the clubs page". Claude looks around the feature, proposes test cases and waits for your go-ahead. Then it runs each case in Chromium, recording a video, screenshots, console messages, failed requests and a trace of each. The browser is headless by default; ask to watch and it opens a visible window, where you can say "pause" at any time and do a step yourself. It asks before deleting, paying, sending or inviting anything.
+
+If the role can't open the feature's page (a 401 or 403), or the saved login has expired, QA Pilot says so before testing starts, instead of reporting it as a bug. Each finished case is saved as it goes, so a run that stops half way can be picked up again (`qa-pilot run resume`).
+
+Sample files for testing uploads come with the plugin: a PDF, JPEG, PNG and WebP, a text and a CSV file, text named `.png` and an empty `.pdf` (`qa-pilot fixtures` lists them, and `qa-pilot fixtures large --mb 11` makes an oversized one).
 
 Everything lands in `qa/` next to your profile: the plan in `qa/specs/`, and each run in `qa/runs/<run>/`:
 
-- `report.html`: one page for engineers. Failures come first, with what was expected and what happened, steps to reproduce, screenshots, failed requests, console errors, video and trace. Each has a "Copy bug report" button.
+- `report.html`: one page for engineers. Failures come first, with what was expected and what happened, steps to reproduce, screenshots, failed requests, console errors, what else the bug may affect, video and trace. Each has a "Copy bug report" button.
 - `bugs/`: a ready-to-paste write-up for each bug, and a question for each place the acceptance criteria don't say what should happen.
 - `screenshots/` and `evidence/`: the raw screenshots, videos, console and network logs, and traces. Open a trace with `npx playwright show-trace evidence/<scenario>-trace.zip`.
 
@@ -48,9 +52,13 @@ Everything lands in `qa/` next to your profile: the plan in `qa/specs/`, and eac
 
 Every scenario that passed, and every bug that was found, is saved as a Playwright test in `qa/tests/<feature>/`. Each test is checked three times before it's kept, and it never checks less than the scenario did. A bug's test passes while the bug is there and tells you when it's fixed.
 
-Run `/qa-pilot:rerun` (or `qa-pilot rerun <feature>`) after a fix or a deploy. You'll hear what still passes, what broke, which known bugs remain and which look fixed, with Playwright's own report for any failure. If the app's screens changed and only the test is out of date, Claude repairs the test. If the behaviour changed, it asks you first.
+Run `/qa-pilot:rerun` (or `qa-pilot rerun <feature>`) after a fix or a deploy. You'll hear what still passes, what broke, which known bugs remain and which look fixed, with Playwright's own report for any failure. A bug's test is only counted as "still there" when it fails at the line that checks the bug. If the app's screens changed and only the test is out of date, Claude repairs the test. If the behaviour changed, it asks you first. `qa-pilot rerun <feature> --test <name> --trace` runs a single test with a full trace.
 
-To share a report, zip the run folder so the video and trace links keep working. The report shows screenshots of your app, so share it only where that's fine.
+Tests that create records create them again on every rerun. QA Pilot tells you which, especially records the app can't delete.
+
+To share a report, `qa-pilot report --zip` packs the run folder so the video and trace links keep working. The report shows screenshots of your app, so share it only where that's fine. `qa-pilot clean` lists abandoned and old run folders, and `--yes` removes them.
+
+Things that cover the app in the browser, such as a chat widget, can be hidden with `hide_selectors` in `qa-pilot.yml`; development overlays such as Herd's badge are hidden already. Requests that aren't the app's own can be left out of the evidence with `ignore_requests`.
 
 QA Pilot only opens your app's own environments (plus any `allowed_origins` you list), never the hosts in `forbidden_hosts`, and never shows Claude your saved logins.
 

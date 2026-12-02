@@ -77,6 +77,9 @@ export function bugMarkdown(results, scenario) {
     if (failure.suspectedCause) {
         lines.push('## Suspected cause (a guess)', '', failure.suspectedCause, '');
     }
+    if (failure.alsoAffects) {
+        lines.push('## May also affect', '', failure.alsoAffects, '');
+    }
     lines.push('_Paths are relative to the QA Pilot run folder._', '');
     return lines.join('\n');
 }

@@ -1,19 +1,31 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from './lib/args.mjs';
 import {
     allowedOriginsFor,
-    DEFAULT_PROFILE_FILE,
+    DEFAULT_LOGGED_OUT_MARKERS,
+    findProfileFile,
+    hiddenSelectorsFor,
     loadProfile,
     ProfileError,
     resolveEnvironment,
     resolveRole,
     sessionPath,
 } from './lib/profile.mjs';
+import { scenarioProgress } from './lib/scenarios.mjs';
 import { bringBrowserToFront, checkSession } from './lib/session.mjs';
-import { ensureWorkspace, readActiveRun, runStamp, slugify, WORKSPACE_FOLDER, writeActiveRun } from './lib/workspace.mjs';
+import {
+    ensureWorkspace,
+    playwrightEnvironment,
+    readActiveRun,
+    readRun,
+    runStamp,
+    slugify,
+    WORKSPACE_FOLDER,
+    writeActiveRun,
+} from './lib/workspace.mjs';
 
 const SESSION_WAIT_MS = 60_000;
 
@@ -21,11 +33,14 @@ const SESSION_WAIT_MS = 60_000;
  * Starts and stops the browser a test run drives.
  *
  * Usage:
- *   qa-pilot run start --feature "<title>" [--env name] [--role name | --no-login] [--start /path] [--headless]
- *   qa-pilot run reset     restart the browser for the next scenario, on the same run
- *   qa-pilot run stop      close the browser and end the run
+ *   qa-pilot run start --feature "<title>" [--env name] [--role name | --no-login] [--start /path] [--headed]
+ *   qa-pilot run reset          restart the browser for the next scenario, on the same run
+ *   qa-pilot run resume [<id>]  reopen an interrupted or stopped run, and say which scenarios are left
+ *   qa-pilot run stop           close the browser and end the run
  *   qa-pilot run status
  *
+ * The browser is headless unless --headed is given: a visible browser driven through
+ * Playwright's debugger can run out of memory on a heavy app within seconds.
  * Every action prints one JSON object, so skills can read it.
  *
  * @param {{ pluginRoot: string, args: string[] }} context
@@ -34,7 +49,7 @@ const SESSION_WAIT_MS = 60_000;
 export async function run({ pluginRoot, args }) {
     const { positional, flags } = parseArgs(args);
     const action = positional[0];
-    const profileFile = resolve(typeof flags.profile === 'string' ? flags.profile : DEFAULT_PROFILE_FILE);
+    const profileFile = findProfileFile(flags.profile);
     const workspace = join(dirname(profileFile), WORKSPACE_FOLDER);
 
     try {
@@ -43,12 +58,14 @@ export async function run({ pluginRoot, args }) {
                 return print(await start({ pluginRoot, flags, profileFile }));
             case 'reset':
                 return print(await reset({ pluginRoot, workspace }));
+            case 'resume':
+                return print(await resume({ pluginRoot, workspace, profileFile, id: positional[1] }));
             case 'stop':
                 return print(stop({ pluginRoot, workspace }));
             case 'status':
                 return print(status(workspace));
             default:
-                return print({ ok: false, error: 'Use: qa-pilot run start | reset | stop | status' });
+                return print({ ok: false, error: 'Use: qa-pilot run start | reset | resume | stop | status' });
         }
     } catch (error) {
         if (error instanceof ProfileError || error instanceof RunError) {
@@ -79,10 +96,12 @@ async function start({ pluginRoot, flags, profileFile }) {
 
     let roleName = null;
     let storageState = null;
+    let loggedOutMarkers = DEFAULT_LOGGED_OUT_MARKERS;
     const needsLogin = flags['no-login'] !== true && Object.keys(profile.roles ?? {}).length > 0;
     if (needsLogin) {
         const { name, role } = resolveRole(profile, typeof flags.role === 'string' ? flags.role : undefined);
         roleName = name;
+        loggedOutMarkers = role.check?.logged_out_if_url_contains ?? DEFAULT_LOGGED_OUT_MARKERS;
         storageState = sessionPath(profile.app, environmentName, name);
         const session = await checkSession({ pluginRoot, sessionFile: storageState, environment, role, viewport: profile.viewport });
         if (session.status !== 'valid') {
@@ -113,7 +132,7 @@ async function start({ pluginRoot, flags, profileFile }) {
         baseUrl: environment.url,
         role: roleName,
         startPath: typeof flags.start === 'string' ? flags.start : '/',
-        headed: flags.headless !== true,
+        headed: flags.headed === true && flags.headless !== true,
         viewport: profile.viewport ?? '1440x900',
         allowedOrigins: allowedOriginsFor(profile, environment),
         forbiddenHosts: profile.forbidden_hosts ?? [],
@@ -121,6 +140,8 @@ async function start({ pluginRoot, flags, profileFile }) {
         runDirectory,
         workspace,
         storageState,
+        loggedOutMarkers: needsLogin ? loggedOutMarkers : [],
+        hiddenSelectors: hiddenSelectorsFor(profile),
         status: 'running',
     };
 
@@ -130,6 +151,8 @@ async function start({ pluginRoot, flags, profileFile }) {
 
     return {
         ok: true,
+        ...(runRecord.headed ? { warning: HEADED_WARNING } : {}),
+        ...startWarnings(browser),
         id,
         runDirectory: relative(process.cwd(), runDirectory) || '.',
         session: runRecord.session,
@@ -151,7 +174,74 @@ async function reset({ pluginRoot, workspace }) {
     const browser = await launchExploreSession({ pluginRoot, runRecord });
     Object.assign(runRecord, browser);
     saveRun(runRecord);
-    return { ok: true, id: runRecord.id, session: runRecord.session, pageUrl: browser.pageUrl, use: `playwright-cli -s=${runRecord.session} <command>` };
+    return {
+        ok: true,
+        ...startWarnings(browser),
+        id: runRecord.id,
+        session: runRecord.session,
+        pageUrl: browser.pageUrl,
+        use: `playwright-cli -s=${runRecord.session} <command>`,
+    };
+}
+
+/**
+ * Reopens a run whose browser closed (Claude Code was quit, the computer slept) or that was
+ * stopped, so its remaining scenarios can be run into the same folder.
+ *
+ * @param {{ pluginRoot: string, workspace: string, profileFile: string, id: string | undefined }} options
+ */
+async function resume({ pluginRoot, workspace, profileFile, id }) {
+    const active = readActiveRun(workspace);
+    if (active && isRunning(active.pid) && (!id || id === active.id)) {
+        throw new RunError(`Run ${active.id} is still open; carry on with its session ${active.session}.`);
+    }
+    if (active && isRunning(active.pid)) {
+        throw new RunError(`Another run is open (${active.id}). Finish it with: qa-pilot run stop`);
+    }
+
+    const runRecord = id ? readRun(workspace, id) : (active ?? newestExploreRun(workspace));
+    if (!runRecord) {
+        throw new RunError(id ? `No run called ${id} in ${join(workspace, 'runs')}.` : 'There is no run to resume.');
+    }
+
+    // Settings added since the run began come from the profile as it is now.
+    const { profile } = loadProfile(profileFile);
+    runRecord.loggedOutMarkers ??= runRecord.role ? DEFAULT_LOGGED_OUT_MARKERS : [];
+    runRecord.hiddenSelectors ??= hiddenSelectorsFor(profile);
+    runRecord.status = 'running';
+    runRecord.resumedAt = [...(runRecord.resumedAt ?? []), new Date().toISOString()];
+    delete runRecord.stoppedAt;
+
+    const browser = await launchExploreSession({ pluginRoot, runRecord });
+    Object.assign(runRecord, browser);
+    saveRun(runRecord);
+
+    return {
+        ok: true,
+        ...startWarnings(browser),
+        id: runRecord.id,
+        runDirectory: relative(process.cwd(), runRecord.runDirectory) || '.',
+        session: runRecord.session,
+        pageUrl: browser.pageUrl,
+        progress: scenarioProgress(runRecord),
+        use: `playwright-cli -s=${runRecord.session} <command>`,
+    };
+}
+
+/**
+ * @param {string} workspace
+ * @returns {Record<string, any> | null} the feature run (not a rerun) saved most recently
+ */
+function newestExploreRun(workspace) {
+    const runs = join(workspace, 'runs');
+    if (!existsSync(runs)) {
+        return null;
+    }
+    const newest = readdirSync(runs)
+        .filter((name) => !name.includes('-rerun-') && existsSync(join(runs, name, 'run.json')))
+        .sort((a, b) => statSync(join(runs, a, 'run.json')).mtimeMs - statSync(join(runs, b, 'run.json')).mtimeMs)
+        .at(-1);
+    return newest ? readRun(workspace, newest) : null;
 }
 
 /**
@@ -188,6 +278,8 @@ function status(workspace) {
  */
 async function launchExploreSession({ pluginRoot, runRecord }) {
     const logFile = join(runRecord.runDirectory, 'explore.log');
+    const startFile = join(runRecord.runDirectory, 'start-page.json');
+    rmSync(startFile, { force: true });
     // The log keeps every launch of the run; only this launch's lines name its session.
     const logOffset = existsSync(logFile) ? statSync(logFile).size : 0;
     const log = openSync(logFile, 'a');
@@ -195,8 +287,7 @@ async function launchExploreSession({ pluginRoot, runRecord }) {
         cwd: runRecord.workspace,
         detached: true,
         stdio: ['ignore', log, log],
-        env: {
-            ...process.env,
+        env: playwrightEnvironment({
             PLAYWRIGHT_HTML_OPEN: 'never',
             QA_PILOT_EXPLORE: '1',
             QA_PILOT_BASE_URL: runRecord.baseUrl,
@@ -208,7 +299,9 @@ async function launchExploreSession({ pluginRoot, runRecord }) {
             QA_PILOT_FORBIDDEN_HOSTS: runRecord.forbiddenHosts.join(','),
             QA_PILOT_BLOCKED_LOG: join(runRecord.runDirectory, 'evidence', 'blocked.jsonl'),
             QA_PILOT_OUTPUT_DIR: join(runRecord.runDirectory, 'test-results'),
-        },
+            QA_PILOT_HIDE_SELECTORS: JSON.stringify(runRecord.hiddenSelectors ?? []),
+            QA_PILOT_START_FILE: startFile,
+        }),
     });
     child.unref();
     closeSync(log);
@@ -224,16 +317,84 @@ async function launchExploreSession({ pluginRoot, runRecord }) {
         if (!/Paused/.test(resumed.stdout ?? '')) {
             throw new RunError(`The browser didn't reach the start page. Log: ${logFile}\n${tail(logFile)}`);
         }
+
+        const startPage = readStartPage(startFile);
+        const problem = startPageProblem(runRecord, startPage, pageUrl);
+        if (problem) {
+            stopBrowser(pluginRoot, { ...runRecord, session, pid: child.pid });
+            throw new RunError(problem);
+        }
         if (runRecord.headed) {
             bringBrowserToFront();
         }
 
-        return { session, pid: child.pid, pageUrl };
+        return { session, pid: child.pid, pageUrl: startPage?.url ?? pageUrl, startStatus: startPage?.status ?? null };
     } catch (error) {
         // Never leave a browser running that no run knows about.
         killGroup(child.pid);
         throw error;
     }
+}
+
+const HEADED_WARNING =
+    'The browser is visible. On a heavy app a visible browser driven this way can run out of memory and close within seconds; if it does, start again without --headed.';
+
+/**
+ * @param {string} file
+ * @returns {{ status: number | null, url: string } | null}
+ */
+function readStartPage(file) {
+    try {
+        return JSON.parse(readFileSync(file, 'utf8'));
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Why the browser can't be used for the run, or null when the start page is usable: the saved
+ * login has expired (the app sent the browser to a login page), or the role may not open the
+ * page at all (401 or 403), which is an environment problem to fix before testing.
+ *
+ * @param {Record<string, any>} runRecord
+ * @param {{ status: number | null, url: string } | null} startPage
+ * @param {string | null} pageUrl
+ * @returns {string | null}
+ */
+export function startPageProblem(runRecord, startPage, pageUrl) {
+    const landedOn = startPage?.url ?? pageUrl;
+    if (landedOn && runRecord.role) {
+        const path = new URL(landedOn).pathname.toLowerCase();
+        const marker = (runRecord.loggedOutMarkers ?? DEFAULT_LOGGED_OUT_MARKERS).find((value) => path.includes(value.toLowerCase()));
+        if (marker) {
+            return (
+                `The saved login for "${runRecord.role}" has expired: the app sent the browser to ${path}. ` +
+                `Save a fresh one with: qa-pilot login ${runRecord.role} --env ${runRecord.environment}, then run this again.`
+            );
+        }
+    }
+    if (startPage?.status === 401 || startPage?.status === 403) {
+        return (
+            `The start page ${runRecord.startPath} answered ${startPage.status}: ${runRecord.role ? `"${runRecord.role}"` : 'a visitor'} isn't allowed to open it. ` +
+            'This is an environment problem (a missing permission or role, or data not set up), not something to test around. Fix it, or choose another role, then run this again.'
+        );
+    }
+    return null;
+}
+
+/**
+ * @param {{ startStatus?: number | null }} browser
+ * @returns {{ warnings?: string[] }}
+ */
+function startWarnings(browser) {
+    const status = browser.startStatus;
+    if (status === 404) {
+        return { warnings: ['The start page answered 404 (not found). Check the --start path.'] };
+    }
+    if (typeof status === 'number' && status >= 500) {
+        return { warnings: [`The start page answered ${status} (a server error). The environment may be down or broken; check before testing.`] };
+    }
+    return {};
 }
 
 /**

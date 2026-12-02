@@ -1,10 +1,13 @@
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { parseArgs } from './lib/args.mjs';
 import { bugMarkdown } from './lib/bug-report.mjs';
-import { DEFAULT_PROFILE_FILE } from './lib/profile.mjs';
+import { findProfileFile } from './lib/profile.mjs';
 import { renderReport } from './lib/report-html.mjs';
 import { loadResults } from './lib/results.mjs';
+import { SCENARIOS_FOLDER } from './lib/scenarios.mjs';
+import { writeResults } from './results.mjs';
 import { slugify, WORKSPACE_FOLDER } from './lib/workspace.mjs';
 
 /**
@@ -14,6 +17,10 @@ import { slugify, WORKSPACE_FOLDER } from './lib/workspace.mjs';
  * Usage:
  *   qa-pilot report [--run qa/runs/<id>]   default: the newest run
  *   qa-pilot report --check [--run …]      only check results.json
+ *   qa-pilot report --zip [--run …]        also pack the run folder as <run>.zip for sharing
+ *
+ * When the run keeps its scenarios in scenarios/ (see qa-pilot results), results.json is
+ * built from them first.
  *
  * @param {{ pluginRoot: string, args: string[] }} context
  * @returns {Promise<number>}
@@ -23,6 +30,13 @@ export async function run({ pluginRoot, args }) {
     const runDirectory = typeof flags.run === 'string' ? resolve(flags.run) : newestRun(flags.profile);
     if (!runDirectory || !existsSync(runDirectory)) {
         return print({ ok: false, error: 'No run folder found. Pass --run qa/runs/<id>.' });
+    }
+
+    if (existsSync(join(runDirectory, SCENARIOS_FOLDER)) && existsSync(join(runDirectory, 'run.json'))) {
+        const built = writeResults(runDirectory);
+        if (!built.ok) {
+            return print(built);
+        }
     }
 
     const { results, problems, missingFiles } = loadResults({ pluginRoot, runDirectory });
@@ -57,7 +71,33 @@ export async function run({ pluginRoot, args }) {
         }
     }
 
-    return print({ ok: true, report: displayPath(reportFile), bugs, warnings });
+    const shared = flags.zip === true ? zipRun(runDirectory) : null;
+    if (shared?.error) {
+        warnings.push(shared.error);
+    }
+
+    return print({ ok: true, report: displayPath(reportFile), bugs, ...(shared?.zip ? { zip: displayPath(shared.zip) } : {}), warnings });
+}
+
+/**
+ * Packs the run folder next to itself, so the report's video and trace links keep working
+ * for whoever unzips it. The Playwright output kept while exploring is left out.
+ *
+ * @param {string} runDirectory
+ * @returns {{ zip?: string, error?: string }}
+ */
+function zipRun(runDirectory) {
+    const zip = `${runDirectory}.zip`;
+    rmSync(zip, { force: true });
+    const name = basename(runDirectory);
+    const packed = spawnSync('zip', ['-qr', zip, name, '-x', `${name}/test-results/*`, `${name}/explore.log`], {
+        cwd: dirname(runDirectory),
+        encoding: 'utf8',
+    });
+    if (packed.error || packed.status !== 0) {
+        return { error: `Could not zip the run (is the "zip" command installed?): ${packed.error?.message ?? packed.stderr}` };
+    }
+    return { zip };
 }
 
 /**
@@ -65,7 +105,7 @@ export async function run({ pluginRoot, args }) {
  * @returns {string | null}
  */
 function newestRun(profileFlag) {
-    const profileFile = resolve(typeof profileFlag === 'string' ? profileFlag : DEFAULT_PROFILE_FILE);
+    const profileFile = findProfileFile(profileFlag);
     const runs = join(dirname(profileFile), WORKSPACE_FOLDER, 'runs');
     if (!existsSync(runs)) {
         return null;

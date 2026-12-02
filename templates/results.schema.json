@@ -258,7 +258,8 @@
           "enum": [
             "passed",
             "failed",
-            "skipped"
+            "skipped",
+            "not-reached"
           ]
         },
         "screenshot": {
@@ -366,6 +367,12 @@
               }
             }
           }
+        },
+        "alsoAffects": {
+          "type": [
+            "string",
+            "null"
+          ]
         }
       }
     },

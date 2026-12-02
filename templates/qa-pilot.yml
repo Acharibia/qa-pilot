@@ -48,3 +48,13 @@ allow_without_asking: []
 data:
   cleanup: ask              # ask | always | never: what to do with records a test created
   reset_command: null       # optional command that resets test data
+
+# Elements hidden in the test browser, such as a chat widget or a cookie banner that covers buttons.
+# Development overlays (Herd's badge) are hidden already; set hide_dev_overlays: false to keep them.
+hide_selectors: []
+#  - "#intercom-container"
+hide_dev_overlays: true
+
+# Requests left out of the evidence, besides development tooling (Vite, Laravel Boost, Debugbar).
+ignore_requests: []
+#  - /analytics/

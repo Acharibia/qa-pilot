@@ -2,10 +2,11 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { parseArgs } from './lib/args.mjs';
-import { mergeRepeats, summarizeReport } from './lib/playwright-results.mjs';
+import { checkKnownBugs, mergeRepeats, summarizeReport } from './lib/playwright-results.mjs';
 import {
     allowedOriginsFor,
-    DEFAULT_PROFILE_FILE,
+    findProfileFile,
+    hiddenSelectorsFor,
     loadProfile,
     ProfileError,
     resolveEnvironment,
@@ -13,22 +14,24 @@ import {
     sessionPath,
 } from './lib/profile.mjs';
 import { checkSession } from './lib/session.mjs';
-import { ensureWorkspace, readActiveRun, runStamp, WORKSPACE_FOLDER } from './lib/workspace.mjs';
+import { ensureWorkspace, playwrightEnvironment, readActiveRun, runStamp } from './lib/workspace.mjs';
 
 /**
  * Runs a feature's generated Playwright tests again, without Claude exploring, and says
  * what changed since the QA run they came from.
  *
- * Usage: qa-pilot rerun [feature-slug …] [--env name] [--role name] [--repeat N] [--headed] [--grep text]
+ * Usage: qa-pilot rerun [feature-slug …] [--env name] [--role name] [--repeat N] [--headed] [--grep text] [--test name] [--trace]
  *   With no feature, every feature that has tests is rerun.
  *   --repeat 3 runs each test three times, to check a new test is stable.
+ *   --test runs one test by its name; --trace keeps a trace of every test, not only failures.
+ *   A single test (--test) may run while a QA run is open, to check a test being written.
  *
  * @param {{ pluginRoot: string, args: string[] }} context
  * @returns {Promise<number>}
  */
 export async function run({ pluginRoot, args }) {
     const { positional, flags } = parseArgs(args);
-    const profileFile = resolve(typeof flags.profile === 'string' ? flags.profile : DEFAULT_PROFILE_FILE);
+    const profileFile = findProfileFile(flags.profile);
 
     let profile;
     let profilePath;
@@ -42,8 +45,11 @@ export async function run({ pluginRoot, args }) {
     }
 
     const workspace = ensureWorkspace({ pluginRoot, profilePath });
-    if (readActiveRun(workspace)) {
-        return print({ ok: false, error: 'A QA run is open. Finish it with qa-pilot run stop before rerunning tests.' });
+    if (readActiveRun(workspace) && typeof flags.test !== 'string') {
+        return print({
+            ok: false,
+            error: 'A QA run is open. Finish it with qa-pilot run stop before rerunning tests, or check one test with --test <name>.',
+        });
     }
 
     const testsFolder = join(workspace, 'tests');
@@ -121,6 +127,12 @@ async function rerunFeature({ pluginRoot, profile, workspace, feature, flags, re
     if (typeof flags.grep === 'string') {
         args.push('--grep', flags.grep);
     }
+    if (typeof flags.test === 'string') {
+        args.push('--grep', `(^|\\s)${escapeRegExp(flags.test)}$`);
+    }
+    if (flags.trace === true) {
+        args.push('--trace=on');
+    }
 
     const exitCode = await runPlaywright(workspace, args, join(runDirectory, 'playwright.log'), {
         PLAYWRIGHT_HTML_OPEN: 'never',
@@ -134,13 +146,23 @@ async function rerunFeature({ pluginRoot, profile, workspace, feature, flags, re
         QA_PILOT_FORBIDDEN_HOSTS: (profile.forbidden_hosts ?? []).join(','),
         QA_PILOT_BLOCKED_LOG: join(runDirectory, 'blocked.jsonl'),
         QA_PILOT_OUTPUT_DIR: join(runDirectory, 'test-results'),
+        QA_PILOT_HIDE_SELECTORS: JSON.stringify(hiddenSelectorsFor(profile)),
     });
 
     if (!existsSync(jsonFile)) {
         return { ok: false, feature, error: `Playwright didn't finish. See ${relative(process.cwd(), join(runDirectory, 'playwright.log'))}` };
     }
 
-    const tests = mergeRepeats(summarizeReport(JSON.parse(readFileSync(jsonFile, 'utf8'))));
+    const tests = checkKnownBugs(mergeRepeats(summarizeReport(JSON.parse(readFileSync(jsonFile, 'utf8')))), (file) => {
+        try {
+            return readFileSync(resolve(workspace, file), 'utf8');
+        } catch {
+            return null;
+        }
+    });
+    if (typeof flags.test === 'string' && tests.length === 0) {
+        return { ok: false, feature, error: `No test called "${flags.test}" in tests/${feature}/.` };
+    }
     const previous = previousStatuses(workspace, settings.lastRun);
     const withHistory = tests.map((test) => ({
         title: test.title,
@@ -148,13 +170,16 @@ async function rerunFeature({ pluginRoot, profile, workspace, feature, flags, re
         outcome: test.outcome,
         attempts: test.attempts,
         error: test.error,
+        ...(test.bugCheck ? { bugCheck: test.bugCheck } : {}),
+        ...(test.failedAt.length > 0 && test.outcome !== 'passed' ? { failedAt: test.failedAt.map(({ file, line }) => `${relative(workspace, resolve(workspace, file))}:${line}`)[0] } : {}),
         before: previous.get(test.title) ?? null,
     }));
     const counts = withHistory.reduce((totals, test) => ({ ...totals, [test.outcome]: (totals[test.outcome] ?? 0) + 1 }), {});
 
     const summary = {
-        ok: !withHistory.some((test) => test.outcome === 'failing' || test.outcome === 'flaky'),
+        ok: !withHistory.some((test) => ['failing', 'flaky', 'known-bug-elsewhere'].includes(test.outcome)),
         feature,
+        ...(settings.createsData ? { createsData: settings.createsData } : {}),
         environment: environmentName,
         repeat,
         counts,
@@ -202,7 +227,7 @@ function runPlaywright(workspace, args, logFile, env) {
     return new Promise((resolvePromise) => {
         const child = spawn(join(workspace, 'node_modules', '.bin', 'playwright'), args, {
             cwd: workspace,
-            env: { ...process.env, ...env },
+            env: playwrightEnvironment(env),
             stdio: ['ignore', 'pipe', 'pipe'],
         });
         let log = '';
@@ -214,6 +239,14 @@ function runPlaywright(workspace, args, logFile, env) {
             resolvePromise(code ?? 1);
         });
     });
+}
+
+/**
+ * @param {string} text
+ * @returns {string}
+ */
+function escapeRegExp(text) {
+    return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 /**

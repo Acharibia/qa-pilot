@@ -1,7 +1,7 @@
 import { copyFileSync, existsSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from './lib/args.mjs';
-import { DEFAULT_PROFILE_FILE, loadProfile, ProfileError, sessionPath } from './lib/profile.mjs';
+import { DEFAULT_PROFILE_FILE, hiddenSelectorsFor, loadProfile, ProfileError, sessionPath } from './lib/profile.mjs';
 
 /**
  * Usage:
@@ -62,6 +62,8 @@ export async function run({ pluginRoot, args }) {
     const roles = Object.entries(profile.roles ?? {});
     if (roles.length === 0) {
         console.log('  none: the app is tested without logging in');
+    } else if (roles.length === 1) {
+        console.log('  (only one role: permission checks need a second login, for a role that should NOT have access)');
     }
     for (const [roleName, role] of roles) {
         const saved = Object.keys(profile.environments)
@@ -83,6 +85,8 @@ export async function run({ pluginRoot, args }) {
         ['Do not touch', profile.do_not_touch],
         ['Known quirks', profile.quirks],
         ['Allowed without asking', profile.allow_without_asking],
+        ['Hidden in the test browser', hiddenSelectorsFor(profile)],
+        ['Requests left out of the evidence (besides development tooling)', profile.ignore_requests],
     ]) {
         if (items?.length) {
             console.log(`\n${label}:\n${items.map((item) => `  - ${item}`).join('\n')}`);

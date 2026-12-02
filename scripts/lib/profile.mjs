@@ -1,10 +1,16 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { parse } from 'yaml';
 
 export const DEFAULT_PROFILE_FILE = 'qa-pilot.yml';
 export const DEFAULT_LOGGED_OUT_MARKERS = ['/login', '/signin', '/sign-in', '/auth'];
+
+/** Development overlays hidden in the test browser, so they neither cover the app's buttons nor clash with its names. */
+export const DEFAULT_HIDDEN_OVERLAYS = ['[class*="herd-badge"]'];
+
+/** Requests made by development tooling, left out of the evidence. Matched against the URL. */
+export const DEFAULT_IGNORED_REQUESTS = ['/_boost/', '/@vite', '/__vite', '/@id/', '/@fs/', '/node_modules/.vite/', 'hot-update', '/_debugbar/', '/telescope/', '/__clockwork'];
 
 /**
  * @typedef {{ url: string, default?: boolean, production?: boolean }} Environment
@@ -23,6 +29,9 @@ export const DEFAULT_LOGGED_OUT_MARKERS = ['/login', '/signin', '/sign-in', '/au
  *   quirks?: string[],
  *   allow_without_asking?: string[],
  *   data?: { cleanup?: 'ask' | 'always' | 'never', reset_command?: string | null },
+ *   hide_selectors?: string[],
+ *   hide_dev_overlays?: boolean,
+ *   ignore_requests?: string[],
  * }} Profile
  */
 
@@ -35,7 +44,7 @@ export class ProfileError extends Error {}
  * @returns {{ profile: Profile, path: string }}
  */
 export function loadProfile(path) {
-    const profilePath = resolve(typeof path === 'string' ? path : DEFAULT_PROFILE_FILE);
+    const profilePath = findProfileFile(path);
     if (!existsSync(profilePath)) {
         throw new ProfileError(`No profile at ${profilePath}. Create one with /qa-pilot:profile.`);
     }
@@ -53,6 +62,32 @@ export function loadProfile(path) {
     }
 
     return { profile, path: profilePath };
+}
+
+/**
+ * The profile to use: the --profile flag, or else the nearest qa-pilot.yml in this folder or
+ * one above it, so commands also work from inside qa/ or a run folder.
+ *
+ * @param {string | true | undefined} flag the --profile flag
+ * @param {string} [from] the folder to start looking in
+ * @returns {string} the profile's path; ./qa-pilot.yml when there is none, so errors name it
+ */
+export function findProfileFile(flag, from = process.cwd()) {
+    if (typeof flag === 'string') {
+        return resolve(flag);
+    }
+    let folder = resolve(from);
+    while (true) {
+        const candidate = join(folder, DEFAULT_PROFILE_FILE);
+        if (existsSync(candidate)) {
+            return candidate;
+        }
+        const parent = dirname(folder);
+        if (parent === folder) {
+            return resolve(from, DEFAULT_PROFILE_FILE);
+        }
+        folder = parent;
+    }
 }
 
 /**
@@ -125,6 +160,16 @@ export function validateProfile(profile) {
         problems.push('viewport must look like 1440x900');
     }
 
+    for (const key of ['hide_selectors', 'ignore_requests']) {
+        const value = profile[key];
+        if (value !== undefined && value !== null && (!Array.isArray(value) || value.some((item) => typeof item !== 'string' || item.trim() === ''))) {
+            problems.push(`${key} must be a list of text`);
+        }
+    }
+    if (profile.hide_dev_overlays !== undefined && typeof profile.hide_dev_overlays !== 'boolean') {
+        problems.push('hide_dev_overlays must be true or false');
+    }
+
     return problems;
 }
 
@@ -188,6 +233,28 @@ export function environmentUrl(environment, path) {
 export function allowedOriginsFor(profile, environment) {
     const origins = [new URL(environment.url).origin, ...(profile.allowed_origins ?? []).map((origin) => new URL(origin).origin)];
     return [...new Set(origins)];
+}
+
+/**
+ * The CSS selectors hidden in the test browser: development overlays (unless the profile turns
+ * that off) and the profile's own hide_selectors.
+ *
+ * @param {Profile} profile
+ * @returns {string[]}
+ */
+export function hiddenSelectorsFor(profile) {
+    const overlays = profile.hide_dev_overlays === false ? [] : DEFAULT_HIDDEN_OVERLAYS;
+    return [...new Set([...overlays, ...(profile.hide_selectors ?? [])])];
+}
+
+/**
+ * Parts of URLs whose requests are development tooling, not the app.
+ *
+ * @param {Profile | null | undefined} profile
+ * @returns {string[]}
+ */
+export function ignoredRequestsFor(profile) {
+    return [...new Set([...DEFAULT_IGNORED_REQUESTS, ...(profile?.ignore_requests ?? [])])];
 }
 
 /**

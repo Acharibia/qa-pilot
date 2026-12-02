@@ -45,6 +45,38 @@ export function ensureWorkspace({ pluginRoot, profilePath }) {
 }
 
 /**
+ * The environment a Playwright child process runs with. Node is told to trust the computer's
+ * own certificate store too, so local HTTPS (Herd, Valet, mkcert) works for requests made
+ * from tests, as it does in the browser.
+ *
+ * @param {Record<string, string>} variables
+ * @returns {NodeJS.ProcessEnv}
+ */
+export function playwrightEnvironment(variables) {
+    const environment = { ...process.env, ...variables };
+    const nodeOptions = environment.NODE_OPTIONS ?? '';
+    if (process.allowedNodeEnvironmentFlags.has('--use-system-ca') && !nodeOptions.includes('--use-system-ca')) {
+        environment.NODE_OPTIONS = `${nodeOptions} --use-system-ca`.trim();
+    }
+    return environment;
+}
+
+/**
+ * A run's saved record (run.json), by its id.
+ *
+ * @param {string} workspace
+ * @param {string} id
+ * @returns {Record<string, any> | null}
+ */
+export function readRun(workspace, id) {
+    try {
+        return JSON.parse(readFileSync(join(workspace, 'runs', id, 'run.json'), 'utf8'));
+    } catch {
+        return null;
+    }
+}
+
+/**
  * @param {string} workspace
  * @returns {Record<string, any> | null}
  */

@@ -196,6 +196,7 @@ function attentionCard(results, scenario, media) {
   }
   ${failure.evidence.console.length > 0 ? `<h4>Console</h4><pre class="console">${failure.evidence.console.map(escape).join('\n')}</pre>` : ''}
   ${failure.suspectedCause ? `<aside class="guess"><h4>Suspected cause <span class="muted">(a guess)</span></h4><p>${escape(failure.suspectedCause)}</p></aside>` : ''}
+  ${failure.alsoAffects ? `<aside class="wider"><h4>May also affect</h4><p>${escape(failure.alsoAffects)}</p></aside>` : ''}
   <div class="actions">
     ${scenario.video ? media.video(scenario.video, true) : ''}
     ${scenario.trace ? `<p class="trace">Trace: <a href="${escape(scenario.trace)}"><code>${escape(scenario.trace)}</code></a>, open with <code>npx playwright show-trace ${escape(scenario.trace)}</code></p>` : ''}
@@ -225,7 +226,7 @@ function scenarioRow(scenario, media) {
                 .map(
                     (step) => `<li class="step step-${step.status}">
       <div class="step-text">
-        <p class="action">${escape(step.action)}${step.byTester ? ' <span class="chip">done by the tester</span>' : ''}</p>
+        <p class="action">${escape(step.action)}${step.byTester ? ' <span class="chip">done by the tester</span>' : ''}${step.status === 'not-reached' ? ' <span class="chip">not reached</span>' : ''}</p>
         ${step.expected.length ? `<ul class="expects">${step.expected.map((item) => `<li>${escape(item)}</li>`).join('')}</ul>` : ''}
         ${step.actual ? `<p class="actual-line"><span class="muted">Saw:</span> ${escape(step.actual)}</p>` : ''}
       </div>
@@ -467,6 +468,8 @@ table.network { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 pre.console { background: var(--code); border-radius: 8px; padding: 10px 12px; overflow-x: auto; white-space: pre-wrap; margin: 0; }
 .guess { margin-top: 18px; border: 1px dashed var(--border); border-radius: 8px; padding: 0 14px 10px; }
 .guess p { margin: 0; }
+.wider { margin-top: 12px; border-left: 3px solid var(--blocked); border-radius: 0 8px 8px 0; padding: 2px 14px 10px; background: var(--blocked-bg); }
+.wider p { margin: 0; }
 .actions { margin-top: 18px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 .actions video { width: min(100%, 640px); border-radius: 8px; border: 1px solid var(--border); background: #000; }
 .trace { margin: 0; font-size: 13.5px; }
@@ -487,6 +490,7 @@ button.copy.done { background: var(--passed); border-color: var(--passed); }
 .step-text { min-width: 0; }
 .step p { margin: 0; }
 .step-failed .action { color: var(--failed); font-weight: 600; }
+.step-not-reached .action, .step-not-reached .expects { color: var(--muted); }
 .expects { margin: 4px 0; padding-left: 18px; color: var(--muted); font-size: 14px; }
 .actual-line { font-size: 14px; }
 .files { display: flex; gap: 14px; padding: 0 16px 12px; margin: 0; }
