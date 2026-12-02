@@ -1,1 +1,0 @@
-QA Pilot sample text file. Most upload fields should refuse it.

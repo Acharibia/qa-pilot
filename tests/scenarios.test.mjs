@@ -10,8 +10,9 @@ import { writeLargeFile } from '../scripts/fixtures.mjs';
 import { buildResults, planScenarios } from '../scripts/lib/scenarios.mjs';
 
 const pluginRoot = dirname(dirname(fileURLToPath(import.meta.url)));
+const dataFolder = mkdtempSync(join(tmpdir(), 'qa-pilot-data-'));
 const qaPilot = (cwd, ...args) => {
-    const result = spawnSync(join(pluginRoot, 'bin', 'qa-pilot'), args, { cwd, encoding: 'utf8' });
+    const result = spawnSync(join(pluginRoot, 'bin', 'qa-pilot'), args, { cwd, encoding: 'utf8', env: { ...process.env, QA_PILOT_DATA: dataFolder } });
     return { status: result.status, json: JSON.parse(result.stdout) };
 };
 
@@ -178,15 +179,18 @@ describe('qa-pilot clean', () => {
 });
 
 describe('qa-pilot fixtures', () => {
-    it('lists sample files that exist and makes a large file of the size asked for', () => {
+    it('makes the sample files on first use and a large file of the size asked for', { timeout: 60_000 }, () => {
         const listed = qaPilot(pluginRoot, 'fixtures');
-        assert.equal(listed.status, 0);
+        assert.equal(listed.status, 0, JSON.stringify(listed.json));
+        assert.ok(listed.json.folder.startsWith(dataFolder), 'they are made in the data folder, not shipped');
         for (const file of listed.json.files) {
             assert.ok(spawnSync('test', ['-e', file.path]).status === 0, `${file.path} exists`);
         }
+        const kinds = execFileSync('file', ['-b', join(listed.json.folder, 'sample.jpg'), join(listed.json.folder, 'sample.webp')], { encoding: 'utf8' });
+        assert.match(kinds, /JPEG image data[\s\S]*Web\/P image/);
 
         const target = join(mkdtempSync(join(tmpdir(), 'qa-pilot-large-')), 'large.pdf');
-        writeLargeFile(join(pluginRoot, 'fixtures', 'sample.pdf'), target, 2 * 1024 * 1024);
+        writeLargeFile(join(listed.json.folder, 'sample.pdf'), target, 2 * 1024 * 1024);
         const bytes = readFileSync(target);
         assert.equal(bytes.length, 2 * 1024 * 1024);
         assert.equal(bytes.subarray(0, 5).toString(), '%PDF-', 'it is still a PDF to a server that reads the contents');

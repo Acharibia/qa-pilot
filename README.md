@@ -2,6 +2,8 @@
 
 A Claude Code plugin for QA testers. Give it a URL and a feature, answer a few questions, and Claude tests the feature in Chromium. You get a report an engineer can act on and a Playwright test you can rerun.
 
+> **Works in Claude Code only** (terminal, desktop app or VS Code). It drives a browser on your own computer, so it can't run in Claude on the web or in Cowork.
+
 > Status: early development (v0.6). Setup, app profiles, logins, feature test runs that can be resumed, reports, and rerunnable Playwright tests work.
 
 ## Requirements
@@ -40,7 +42,7 @@ Run `/qa-pilot:test-feature`, or just say what to test, for example "test club s
 
 If the role can't open the feature's page (a 401 or 403), or the saved login has expired, QA Pilot says so before testing starts, instead of reporting it as a bug. Each finished case is saved as it goes, so a run that stops half way can be picked up again (`qa-pilot run resume`).
 
-Sample files for testing uploads come with the plugin: a PDF, JPEG, PNG and WebP, a text and a CSV file, text named `.png` and an empty `.pdf` (`qa-pilot fixtures` lists them, and `qa-pilot fixtures large --mb 11` makes an oversized one).
+Sample files for testing uploads are made on your computer the first time they're needed: a PDF, JPEG, PNG and WebP, a text and a CSV file, text named `.png` and an empty `.pdf` (`qa-pilot fixtures` lists them, and `qa-pilot fixtures large --mb 11` makes an oversized one).
 
 Everything lands in `qa/` next to your profile: the plan in `qa/specs/`, and each run in `qa/runs/<run>/`:
 
@@ -61,6 +63,31 @@ To share a report, `qa-pilot report --zip` packs the run folder so the video and
 Things that cover the app in the browser, such as a chat widget, can be hidden with `hide_selectors` in `qa-pilot.yml`; development overlays such as Herd's badge are hidden already. Requests that aren't the app's own can be left out of the evidence with `ignore_requests`.
 
 QA Pilot only opens your app's own environments (plus any `allowed_origins` you list), never the hosts in `forbidden_hosts`, and never shows Claude your saved logins.
+
+## What QA Pilot runs, downloads and stores
+
+Everything QA Pilot does happens on your computer, through Claude Code. It has no server of its own, collects no analytics and sends nothing to its author.
+
+**What it downloads**, once, during `/qa-pilot:setup` (`qa-pilot doctor --fix`) or when Claude Code installs the plugin:
+- the Node packages listed in `package.json` and pinned in `package-lock.json` (`@playwright/test`, `@playwright/cli`, `yaml`, `ajv`), with `npm install` from the npm registry;
+- Chromium for Playwright (about 300 MB), with `playwright install chromium` from Playwright's download servers, into Playwright's usual browser folder (for example `~/Library/Caches/ms-playwright` on macOS).
+
+**What it connects to** while testing: only the app you test, at the environment URLs in your `qa-pilot.yml`, plus any `allowed_origins` you list there (such as a sign-in provider). The test browser blocks every other site for page navigation, and never opens the hosts in `forbidden_hosts`. Like any page, the app itself may load scripts or images from elsewhere.
+
+**What it runs** on your computer: Node scripts in `bin/` and `scripts/`, Playwright and `playwright-cli` (the bundled packages), the system `zip` command (for traces and shared reports) and, on macOS, `osascript` to bring the test browser's window to the front. Everything is readable source; nothing is compiled or minified.
+
+**What it stores:**
+- Saved logins (browser cookies and storage for each role you log in as), sample upload files and the like, in the plugin's data folder (`~/.claude/plugins/data/…`, or `~/.qa-pilot`). Session files are readable only by your user account. Claude Code removes the plugin's data folder when you uninstall the plugin; the `~/.qa-pilot` fallback, used only outside Claude Code, stays until you delete it.
+- Test plans, tests and run results, including screenshots, videos and traces of the app you tested, in a `qa/` folder next to your `qa-pilot.yml`. They stay there until you delete them (`qa-pilot clean` helps).
+
+Screenshots and videos show whatever your app shows, which may include personal data. They leave your computer only if you share them.
+
+**The guard hook.** QA Pilot adds a `PreToolUse` hook (`hooks/hooks.json`, running `scripts/guard.mjs`) that checks Claude's Bash, Read, Edit and Write calls. It refuses:
+- reading or changing saved login files;
+- `playwright-cli` commands that would expose a session (`state-save`, `state-load`, `cookie-list`, `cookie-get`);
+- `playwright-cli` navigation to a site outside the app being tested or on its never-test list.
+
+It lets everything else through, never changes your permission settings, and fails open if anything goes wrong.
 
 ## Developing the plugin
 
