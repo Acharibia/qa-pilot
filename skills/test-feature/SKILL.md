@@ -25,8 +25,8 @@ Drive the browser only with `playwright-cli -s=<session> <command>` for the sess
 - **Act through locators, not refs.** Use role and label locators, such as `fill "getByRole('searchbox', { name: 'Search' })" "Accra"` or `click "getByRole('button', { name: 'Save' })"`. A ref like `e155` only works until the page changes, and a stale one fails. Locators survive updates, and the code they print becomes the generated test. Use refs only right after a fresh `snapshot`.
 - **Read every command's output.** `### Error` means the action did **not** happen, for example "Ref … not found" or a timeout. Fix the step and try again. Never record a step that errored as the app failing.
 - **Wait for the expected result, never for time.** Many apps update after a short delay, for example a debounced search or a server round trip. To check an expect, wait for the thing that should appear:
-  `run-code "async page => { await page.getByText('1–1 of 1').waitFor({ timeout: 5000 }); return 'ok'; }"`
-  This is the one use of `run-code` that's always allowed, because it only reads and waits. If it times out, the expect failed.
+  `run-code "async page => { await page.getByText('1–1 of 1').waitFor({ timeout: 10000 }); return 'ok'; }"`
+  This is the one use of `run-code` that's always allowed, because it only reads and waits. A timeout is not yet a failure. Look at what the page shows and whether the expected request has finished. The first actions after a server starts can be slow, so wait once more before deciding the expect failed.
 - **Before calling anything an app bug, prove your action landed.** Check that the field holds what you typed (`eval "el => el.value" <ref>`), that the button you meant was clicked, and that the request the app should make appears in `requests`. Most false bugs are test problems.
 - **Leave development tools out of the evidence.** Ignore requests to tooling such as `/_boost/`, `/__vite`, `/@vite`, hot-reload sockets or browser extensions.
 - If the tester says pause, stop, or that they'll do a step themselves: stop issuing browser commands until they say to continue, then take a snapshot and carry on from where the page is. Record their step as done by the tester.
@@ -70,12 +70,13 @@ Show the tester a short table (id, scenario, priority) plus the not-covered list
 For every approved scenario, in order:
 
 1. Start it from a fresh browser: run `qa-pilot run reset` before every scenario except the first, and use the new session name it prints.
-2. Record it: `video-start <run folder>/evidence/<id>.webm`, then `video-show-actions`, then `video-chapter "<id> <title>"`.
+2. Record it: `video-start <run folder>/evidence/<id>.webm`, then `video-show-actions`, then `video-chapter "<id> <title>"`. The scenario is traced automatically from its fresh start.
 3. Walk its steps. After each step, take `screenshot --filename=<run folder>/screenshots/<id>-<step>.png` and check every `expect` for that step against the page (prefer `find`). Note what actually happened in plain words.
 4. Use unique test data so runs don't collide, for example `QA <run id> Invoice`. Record every record you create, with how to find it, in `<run folder>/created-data.json`.
 5. When the scenario ends, save its evidence:
    - `console warning` into `<run folder>/evidence/<id>-console.txt`;
    - `requests`, then for every failed (status 400 or more) or slow (over 3 seconds) request, `request <n>` — save the method, URL, status, time and a short excerpt of the response into `<run folder>/evidence/<id>-network.txt`, replacing any token, cookie or personal data with `[redacted]`.
+   - `qa-pilot evidence trace <id>`, which saves `evidence/<id>-trace.zip` for engineers to open with `npx playwright show-trace`. Do it before the next `qa-pilot run reset`, which starts a new trace in the same place;
    - `video-stop`.
 6. Decide the outcome:
    - **passed**: every expect held.
@@ -88,4 +89,14 @@ For every approved scenario, in order:
 1. Created data: follow the profile's `data.cleanup` (`ask` by default). If cleaning up, delete only records this run created, through the app's own screens, and note what was removed.
 2. Write `<run folder>/results.json` exactly as in [results-format.md](results-format.md).
 3. `qa-pilot run stop`.
-4. In chat, give the tester: the counts (passed, failed, blocked), one line per failure with its classification and severity, anything odd you saw outside the plan, and the run folder's path. Offer to walk through any failure.
+4. `qa-pilot report --run <run folder>`. If it lists problems, fix `results.json` and run it again until it succeeds. If it warns about missing files, correct the paths. It writes:
+   - `report.html`, one page for engineers: failures first, with expected against actual, steps to reproduce, screenshots, network and console evidence, video and trace;
+   - `bugs/bug-<id>-….md` for each app bug and `bugs/question-<id>-….md` for each unclear spec, ready to paste into a ticket.
+5. In chat, give the tester:
+   - the counts (passed, failed, blocked, skipped);
+   - one line per failure, with its classification and severity;
+   - anything odd you saw outside the plan;
+   - the paths to `report.html` and the write-ups.
+
+   Offer to open the report (`open` on macOS, `xdg-open` on Linux, `start` on Windows) and to walk through any failure.
+6. Sharing: the report shows screenshots of the tester's app, so **share it only if they ask or agree**. If you have a tool for publishing a page, offer once to publish `report.html` as a shareable page. Otherwise, suggest zipping the run folder, which keeps the video and trace links working, or pasting a write-up into their ticket.

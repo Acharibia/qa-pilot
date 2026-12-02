@@ -63,6 +63,11 @@ describe('qa-pilot run', () => {
         const blocked = readFileSync(join(folder, started.json.runDirectory, 'evidence', 'blocked.jsonl'), 'utf8');
         assert.match(blocked, /navigation outside the app/);
 
+        await cli(started.json.session, 'click', "getByRole('link', { name: 'Clubs' })");
+        const trace = await qaPilot('evidence', 'trace', '1.1');
+        assert.equal(trace.status, 0, JSON.stringify(trace.json));
+        assert.ok(existsSync(join(folder, started.json.runDirectory, trace.json.trace)), 'the scenario trace is saved in the run');
+
         const reset = await qaPilot('run', 'reset');
         assert.equal(reset.status, 0, JSON.stringify(reset.json));
         assert.notEqual(reset.json.session, started.json.session, 'a reset opens a new browser session');

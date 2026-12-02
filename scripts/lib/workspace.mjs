@@ -74,14 +74,20 @@ export function writeActiveRun(workspace, run) {
  * @returns {string}
  */
 export function slugify(title) {
-    return (
-        title
-            .toLowerCase()
-            .normalize('NFKD')
-            .replace(/[^a-z0-9]+/g, '-')
-            .replace(/^-+|-+$/g, '')
-            .slice(0, 48) || 'feature'
-    );
+    const maxLength = 48;
+    const slug = title
+        .toLowerCase()
+        .normalize('NFKD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '');
+    if (slug.length <= maxLength) {
+        return slug || 'feature';
+    }
+    // Cut at the last whole word that fits.
+    const cut = slug.slice(0, maxLength + 1);
+    const lastDash = cut.lastIndexOf('-');
+    return slug.slice(0, lastDash > 0 ? lastDash : maxLength);
 }
 
 /**

@@ -22,7 +22,7 @@ Write `<run folder>/results.json` as one JSON object in this shape. Paths are re
     "depth": "full"
   },
   "plan": "../../specs/invoice-payments.plan.md",
-  "summary": { "passed": 6, "failed": 1, "blocked": 0, "skipped": 2 },
+  "summary": { "passed": 1, "failed": 1, "blocked": 0, "skipped": 0 },
   "scenarios": [
     {
       "id": "1.1",
@@ -35,6 +35,7 @@ Write `<run folder>/results.json` as one JSON object in this shape. Paths are re
       "classification": null,
       "severity": null,
       "reproducibility": null,
+      "blockedReason": null,
       "steps": [
         {
           "n": 1,
@@ -48,6 +49,7 @@ Write `<run folder>/results.json` as one JSON object in this shape. Paths are re
       ],
       "failure": null,
       "video": "evidence/1.1.webm",
+      "trace": "evidence/1.1-trace.zip",
       "console": "evidence/1.1-console.txt",
       "network": "evidence/1.1-network.txt"
     },
@@ -62,6 +64,7 @@ Write `<run folder>/results.json` as one JSON object in this shape. Paths are re
       "classification": "app-bug",
       "severity": "major",
       "reproducibility": "3 of 3",
+      "blockedReason": null,
       "steps": [],
       "failure": {
         "summary": "A payment larger than the amount owed is accepted",
@@ -76,6 +79,7 @@ Write `<run folder>/results.json` as one JSON object in this shape. Paths are re
         }
       },
       "video": "evidence/2.3.webm",
+      "trace": "evidence/2.3-trace.zip",
       "console": "evidence/2.3-console.txt",
       "network": "evidence/2.3-network.txt"
     }
@@ -93,5 +97,8 @@ Values:
 - `classification`: `app-bug`, `test-problem`, `environment` or `spec-unclear` when failed; otherwise `null`.
 - `severity` (failures only): `blocker` (stops the feature or loses data), `major` (wrong result, no workaround), `minor` (wrong but there's a workaround), `cosmetic`.
 - `otherFindings[].kind`: `console-error`, `failed-request`, `slow-request`, `blocked-navigation` (from `evidence/blocked.jsonl`), `accessibility` or `other`.
+- `blockedReason`: why a blocked scenario couldn't finish; `null` otherwise.
+- `summary` counts must match the scenarios' statuses.
 - `suspectedCause` always starts by saying it is a guess.
+- Check the file with `qa-pilot report --check --run <run folder>`; `qa-pilot report` refuses results that don't match this format.
 - Never include passwords, tokens, cookies or personal data; replace them with `[redacted]`.
