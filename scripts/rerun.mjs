@@ -1,0 +1,226 @@
+import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
+import { parseArgs } from './lib/args.mjs';
+import { mergeRepeats, summarizeReport } from './lib/playwright-results.mjs';
+import {
+    allowedOriginsFor,
+    DEFAULT_PROFILE_FILE,
+    loadProfile,
+    ProfileError,
+    resolveEnvironment,
+    resolveRole,
+    sessionPath,
+} from './lib/profile.mjs';
+import { checkSession } from './lib/session.mjs';
+import { ensureWorkspace, readActiveRun, runStamp, WORKSPACE_FOLDER } from './lib/workspace.mjs';
+
+/**
+ * Runs a feature's generated Playwright tests again, without Claude exploring, and says
+ * what changed since the QA run they came from.
+ *
+ * Usage: qa-pilot rerun [feature-slug …] [--env name] [--role name] [--repeat N] [--headed] [--grep text]
+ *   With no feature, every feature that has tests is rerun.
+ *   --repeat 3 runs each test three times, to check a new test is stable.
+ *
+ * @param {{ pluginRoot: string, args: string[] }} context
+ * @returns {Promise<number>}
+ */
+export async function run({ pluginRoot, args }) {
+    const { positional, flags } = parseArgs(args);
+    const profileFile = resolve(typeof flags.profile === 'string' ? flags.profile : DEFAULT_PROFILE_FILE);
+
+    let profile;
+    let profilePath;
+    try {
+        ({ profile, path: profilePath } = loadProfile(profileFile));
+    } catch (error) {
+        if (error instanceof ProfileError) {
+            return print({ ok: false, error: error.message });
+        }
+        throw error;
+    }
+
+    const workspace = ensureWorkspace({ pluginRoot, profilePath });
+    if (readActiveRun(workspace)) {
+        return print({ ok: false, error: 'A QA run is open. Finish it with qa-pilot run stop before rerunning tests.' });
+    }
+
+    const testsFolder = join(workspace, 'tests');
+    const available = readdirSync(testsFolder, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory() && existsSync(join(testsFolder, entry.name, 'qa-pilot.json')))
+        .map((entry) => entry.name);
+    const features = positional.length > 0 ? positional : available;
+    const unknown = features.filter((feature) => !available.includes(feature));
+    if (unknown.length > 0) {
+        return print({ ok: false, error: `No generated tests for: ${unknown.join(', ')}. Known: ${available.join(', ') || 'none yet'}` });
+    }
+    if (features.length === 0) {
+        return print({ ok: false, error: 'No generated tests yet. Test a feature with /qa-pilot:test-feature first.' });
+    }
+
+    const repeat = Number(flags.repeat) > 1 ? Math.floor(Number(flags.repeat)) : 1;
+    const results = [];
+    for (const feature of features) {
+        results.push(await rerunFeature({ pluginRoot, profile, workspace, feature, flags, repeat }));
+    }
+
+    const ok = results.every((result) => result.ok);
+    return print({ ok, features: results });
+}
+
+/**
+ * @param {{
+ *   pluginRoot: string,
+ *   profile: import('./lib/profile.mjs').Profile,
+ *   workspace: string,
+ *   feature: string,
+ *   flags: Record<string, string | true>,
+ *   repeat: number,
+ * }} options
+ */
+async function rerunFeature({ pluginRoot, profile, workspace, feature, flags, repeat }) {
+    const settings = JSON.parse(readFileSync(join(workspace, 'tests', feature, 'qa-pilot.json'), 'utf8'));
+    const testFiles = readdirSync(join(workspace, 'tests', feature)).filter((name) => name.endsWith('.spec.ts'));
+    if (testFiles.length === 0) {
+        return { ok: false, feature, error: 'This feature has no generated test files yet.' };
+    }
+
+    let environmentName;
+    let environment;
+    let storageState = '';
+    try {
+        ({ name: environmentName, environment } = resolveEnvironment(profile, flags.env ?? settings.environment));
+        const roleName = typeof flags.role === 'string' ? flags.role : settings.role;
+        if (roleName) {
+            const { role } = resolveRole(profile, roleName);
+            storageState = sessionPath(profile.app, environmentName, roleName);
+            const session = await checkSession({ pluginRoot, sessionFile: storageState, environment, role, viewport: profile.viewport });
+            if (session.status !== 'valid') {
+                return {
+                    ok: false,
+                    feature,
+                    error: `The saved login for "${roleName}" on ${environmentName} is ${session.status}. Save a fresh one with: qa-pilot login ${roleName} --env ${environmentName}`,
+                };
+            }
+        }
+    } catch (error) {
+        if (error instanceof ProfileError) {
+            return { ok: false, feature, error: error.message };
+        }
+        throw error;
+    }
+
+    const runDirectory = join(workspace, 'runs', `${runStamp(new Date())}-rerun-${feature}`);
+    mkdirSync(runDirectory, { recursive: true });
+    const jsonFile = join(runDirectory, 'playwright-results.json');
+    const args = ['test', `tests/${feature}/`, '--reporter=list,json,html'];
+    if (repeat > 1) {
+        args.push(`--repeat-each=${repeat}`, '--retries=0');
+    }
+    if (typeof flags.grep === 'string') {
+        args.push('--grep', flags.grep);
+    }
+
+    const exitCode = await runPlaywright(workspace, args, join(runDirectory, 'playwright.log'), {
+        PLAYWRIGHT_HTML_OPEN: 'never',
+        PLAYWRIGHT_JSON_OUTPUT_FILE: jsonFile,
+        PLAYWRIGHT_HTML_OUTPUT_DIR: join(runDirectory, 'playwright-report'),
+        QA_PILOT_BASE_URL: environment.url,
+        QA_PILOT_STORAGE_STATE: storageState,
+        QA_PILOT_HEADED: flags.headed === true ? '1' : '0',
+        QA_PILOT_VIEWPORT: profile.viewport ?? '1440x900',
+        QA_PILOT_ALLOWED_ORIGINS: allowedOriginsFor(profile, environment).join(','),
+        QA_PILOT_FORBIDDEN_HOSTS: (profile.forbidden_hosts ?? []).join(','),
+        QA_PILOT_BLOCKED_LOG: join(runDirectory, 'blocked.jsonl'),
+        QA_PILOT_OUTPUT_DIR: join(runDirectory, 'test-results'),
+    });
+
+    if (!existsSync(jsonFile)) {
+        return { ok: false, feature, error: `Playwright didn't finish. See ${relative(process.cwd(), join(runDirectory, 'playwright.log'))}` };
+    }
+
+    const tests = mergeRepeats(summarizeReport(JSON.parse(readFileSync(jsonFile, 'utf8'))));
+    const previous = previousStatuses(workspace, settings.lastRun);
+    const withHistory = tests.map((test) => ({
+        title: test.title,
+        file: test.file,
+        outcome: test.outcome,
+        attempts: test.attempts,
+        error: test.error,
+        before: previous.get(test.title) ?? null,
+    }));
+    const counts = withHistory.reduce((totals, test) => ({ ...totals, [test.outcome]: (totals[test.outcome] ?? 0) + 1 }), {});
+
+    const summary = {
+        ok: !withHistory.some((test) => test.outcome === 'failing' || test.outcome === 'flaky'),
+        feature,
+        environment: environmentName,
+        repeat,
+        counts,
+        tests: withHistory,
+        comparedWith: settings.lastRun ?? null,
+        report: relative(process.cwd(), join(runDirectory, 'playwright-report', 'index.html')),
+        runDirectory: relative(process.cwd(), runDirectory),
+        playwrightExitCode: exitCode,
+    };
+    writeFileSync(join(runDirectory, 'rerun.json'), `${JSON.stringify(summary, null, 2)}\n`);
+    return summary;
+}
+
+/**
+ * The status each scenario had in the QA run the tests came from, by scenario title.
+ *
+ * @param {string} workspace
+ * @param {string | undefined} runId
+ * @returns {Map<string, string>}
+ */
+function previousStatuses(workspace, runId) {
+    const statuses = new Map();
+    if (!runId) {
+        return statuses;
+    }
+    try {
+        const results = JSON.parse(readFileSync(join(workspace, 'runs', runId, 'results.json'), 'utf8'));
+        for (const scenario of results.scenarios) {
+            statuses.set(scenario.title, scenario.classification === 'app-bug' ? 'known bug' : scenario.status);
+        }
+    } catch {
+        // The original run has no results; nothing to compare with.
+    }
+    return statuses;
+}
+
+/**
+ * @param {string} workspace
+ * @param {string[]} args
+ * @param {string} logFile
+ * @param {Record<string, string>} env
+ * @returns {Promise<number>}
+ */
+function runPlaywright(workspace, args, logFile, env) {
+    return new Promise((resolvePromise) => {
+        const child = spawn(join(workspace, 'node_modules', '.bin', 'playwright'), args, {
+            cwd: workspace,
+            env: { ...process.env, ...env },
+            stdio: ['ignore', 'pipe', 'pipe'],
+        });
+        let log = '';
+        child.stdout.on('data', (chunk) => (log += chunk));
+        child.stderr.on('data', (chunk) => (log += chunk));
+        child.on('close', (code) => {
+            mkdirSync(dirname(logFile), { recursive: true });
+            writeFileSync(logFile, log);
+            resolvePromise(code ?? 1);
+        });
+    });
+}
+
+/**
+ * @param {Record<string, any>} result
+ * @returns {number}
+ */
+function print(result) {
+    console.log(JSON.stringify(result, null, 2));
+    return result.ok ? 0 : 1;
+}

@@ -13,6 +13,7 @@ const commands = {
     session: { script: 'session.mjs', summary: 'Check whether saved logins still work (--all for every role)' },
     run: { script: 'run.mjs', summary: 'start | reset | stop | status the browser a test run drives' },
     evidence: { script: 'evidence.mjs', summary: 'trace <scenario-id>: save the last recorded trace into the run' },
+    rerun: { script: 'rerun.mjs', summary: "Run a feature's generated tests again and compare with its QA run (--repeat 3 to check stability)" },
     report: { script: 'report.mjs', summary: 'Check results.json and make report.html and bug write-ups (--check to only check)' },
     version: { script: 'version.mjs', summary: 'Print the qa-pilot, Playwright and playwright-cli versions' },
 };

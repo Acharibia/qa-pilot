@@ -31,12 +31,15 @@ function recordBlocked(reason: string, url: string): void {
 }
 
 /**
- * Every test starts on the run's start page, already logged in through the saved session.
+ * Every test starts on its start page, already logged in through the saved session.
  * The browser never opens a forbidden host (such as production), and the page never
  * navigates away from the app's allowed origins.
  */
-export const test = base.extend({
-    page: async ({ page }, use) => {
+export const test = base.extend<{ startPath: string }>({
+    // Each generated test file sets its feature's start page with test.use({ startPath: '…' }).
+    startPath: [process.env.QA_PILOT_START_PATH ?? '/', { option: true }],
+
+    page: async ({ page, startPath }, use) => {
         await page.context().route('**/*', async (route) => {
             const request = route.request();
             let url: URL;
@@ -59,7 +62,7 @@ export const test = base.extend({
             return route.fallback();
         });
 
-        await page.goto(process.env.QA_PILOT_START_PATH ?? '/');
+        await page.goto(startPath);
         await use(page);
     },
 });

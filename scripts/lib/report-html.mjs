@@ -104,6 +104,7 @@ export function renderReport({ results, runDirectory }) {
       }
       ${results.plan ? `<dt>Test plan</dt><dd><a href="${escape(results.plan)}"><code>${escape(results.plan)}</code></a></dd>` : ''}
       <dt>Run</dt><dd><code>${escape(run.id)}</code></dd>
+      ${rerunCommands(results)}
       <dt>Traces</dt><dd>Open a trace with <code>npx playwright show-trace &lt;file&gt;</code> from the run folder.</dd>
     </dl>
   </section>
@@ -144,6 +145,7 @@ function attentionCard(results, scenario, media) {
         scenario.reproducibility ? `<span class="chip">Reproduces ${escape(scenario.reproducibility)}</span>` : '',
         `<span class="chip">${escape(scenario.priority)}</span>`,
         ...scenario.covers.map((criterion) => `<span class="chip">${escape(criterion)}</span>`),
+        testChip(scenario),
     ].join('');
 
     if (!failure) {
@@ -201,7 +203,7 @@ function scenarioRow(scenario, media) {
     ${statusPill(scenario.status)}
     <span class="scenario-id">${escape(scenario.id)}</span>
     <span class="scenario-title">${escape(humanize(scenario.title))}</span>
-    <span class="muted small">${escape(scenario.priority)} · ${escape(scenario.kind)}${scenario.covers.length ? ` · ${escape(scenario.covers.join(', '))}` : ''}</span>
+    <span class="muted small">${escape(scenario.priority)} · ${escape(scenario.kind)}${scenario.covers.length ? ` · ${escape(scenario.covers.join(', '))}` : ''}${scenario.test ? ` · ${escape(TEST_STATUS_LABELS[scenario.test.status])}` : ''}</span>
   </summary>
   ${
       scenario.steps.length > 0
@@ -224,6 +226,7 @@ function scenarioRow(scenario, media) {
     ${scenario.trace ? media.link(scenario.trace, 'Trace') : ''}
     ${scenario.console ? media.link(scenario.console, 'Console log') : ''}
     ${scenario.network ? media.link(scenario.network, 'Network log') : ''}
+    ${scenario.test ? `<span>Test: <code>qa/${escape(scenario.test.file)}</code></span>` : ''}
   </p>
 </details>`;
 }
@@ -274,6 +277,35 @@ function createMedia(runDirectory) {
             return `<a href="${escape(path)}">${escape(label)}</a>`;
         },
     };
+}
+
+const TEST_STATUS_LABELS = {
+    stable: 'Test: stable',
+    flaky: 'Test: flaky',
+    failing: "Test: doesn't pass yet",
+    'known-bug': 'Test: tracks the bug',
+};
+
+/**
+ * @param {any} scenario
+ */
+function testChip(scenario) {
+    return scenario.test ? `<span class="chip">${escape(TEST_STATUS_LABELS[scenario.test.status])}</span>` : '';
+}
+
+/**
+ * How to rerun the generated tests, for each feature folder they're in.
+ *
+ * @param {any} results
+ */
+function rerunCommands(results) {
+    const features = [...new Set(results.scenarios.filter((scenario) => scenario.test).map((scenario) => scenario.test.file.split('/')[1]))];
+    if (features.length === 0) {
+        return '';
+    }
+    return `<dt>Rerun the tests</dt><dd>${features
+        .map((feature) => `<code>qa-pilot rerun ${escape(feature)}</code>`)
+        .join('<br>')}<br><span class="muted small">Or ask Claude: "rerun the ${escape(features[0])} tests". Each test starts fresh, logged in, and needs no exploring.</span></dd>`;
 }
 
 /**

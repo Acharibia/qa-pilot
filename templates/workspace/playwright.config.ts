@@ -9,6 +9,10 @@ export default defineConfig({
     testDir: './tests',
     outputDir: process.env.QA_PILOT_OUTPUT_DIR ?? './test-results',
     timeout: isExploring ? 0 : 60_000,
+    // One test at a time: QA tests share one logged-in account and real data, so running them
+    // in parallel can make them interfere and slow a shared environment down.
+    fullyParallel: false,
+    workers: Number(process.env.QA_PILOT_WORKERS ?? 1),
     reporter: [['list']],
     use: {
         ...devices['Desktop Chrome'],

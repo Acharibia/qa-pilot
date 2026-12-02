@@ -49,6 +49,7 @@ Write `<run folder>/results.json` as one JSON object in this shape. Paths are re
       ],
       "failure": null,
       "video": "evidence/1.1.webm",
+      "test": { "file": "tests/invoice-payments/add-invoice-with-valid-details.spec.ts", "status": "stable" },
       "trace": "evidence/1.1-trace.zip",
       "console": "evidence/1.1-console.txt",
       "network": "evidence/1.1-network.txt"
@@ -79,6 +80,7 @@ Write `<run folder>/results.json` as one JSON object in this shape. Paths are re
         }
       },
       "video": "evidence/2.3.webm",
+      "test": { "file": "tests/invoice-payments/overpayment-is-rejected.spec.ts", "status": "known-bug" },
       "trace": "evidence/2.3-trace.zip",
       "console": "evidence/2.3-console.txt",
       "network": "evidence/2.3-network.txt"
@@ -97,6 +99,7 @@ Values:
 - `classification`: `app-bug`, `test-problem`, `environment` or `spec-unclear` when failed; otherwise `null`.
 - `severity` (failures only): `blocker` (stops the feature or loses data), `major` (wrong result, no workaround), `minor` (wrong but there's a workaround), `cosmetic`.
 - `otherFindings[].kind`: `console-error`, `failed-request`, `slow-request`, `blocked-navigation` (from `evidence/blocked.jsonl`), `accessibility` or `other`.
+- `test`: the generated test and how its check went: `stable` (passed every attempt), `flaky`, `failing` (couldn't be made to pass without weakening it) or `known-bug` (an app bug's test, marked `test.fail`); `null` when the scenario got no test.
 - `blockedReason`: why a blocked scenario couldn't finish; `null` otherwise.
 - `summary` counts must match the scenarios' statuses.
 - `suspectedCause` always starts by saying it is a guess.

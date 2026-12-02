@@ -2,7 +2,7 @@
 
 A Claude Code plugin for QA testers. Give it a URL and a feature, answer a few questions, and Claude tests the feature in Chromium. You get a report an engineer can act on and a Playwright test you can rerun.
 
-> Status: early development (v0.3). Setup, app profiles, logins, feature test runs and reports work; generated Playwright tests come next.
+> Status: early development (v0.4). Setup, app profiles, logins, feature test runs, reports, and rerunnable Playwright tests work.
 
 ## Requirements
 
@@ -31,7 +31,8 @@ Then run `/qa-pilot:login` for each kind of user. A Chromium window opens on the
 | `/qa-pilot:setup` | Install Playwright and Chromium, or check they are installed |
 | `/qa-pilot:profile` | Create, show or change the app profile |
 | `/qa-pilot:login` | Save or refresh a login, or check which logins still work |
-| `/qa-pilot:test-feature` | Test a feature: agree the cases, run them in Chromium, collect evidence |
+| `/qa-pilot:test-feature` | Test a feature: agree the cases, run them in Chromium, collect evidence, save them as tests |
+| `/qa-pilot:rerun` | Rerun saved tests to check a fix or catch regressions, without exploring again |
 
 ## Test a feature
 
@@ -42,6 +43,12 @@ Everything lands in `qa/` next to your profile: the plan in `qa/specs/`, and eac
 - `report.html`: one page for engineers. Failures come first, with what was expected and what happened, steps to reproduce, screenshots, failed requests, console errors, video and trace. Each has a "Copy bug report" button.
 - `bugs/`: a ready-to-paste write-up for each bug, and a question for each place the acceptance criteria don't say what should happen.
 - `screenshots/` and `evidence/`: the raw screenshots, videos, console and network logs, and traces. Open a trace with `npx playwright show-trace evidence/<scenario>-trace.zip`.
+
+## Rerun without exploring
+
+Every scenario that passed, and every bug that was found, is saved as a Playwright test in `qa/tests/<feature>/`. Each test is checked three times before it's kept, and it never checks less than the scenario did. A bug's test passes while the bug is there and tells you when it's fixed.
+
+Run `/qa-pilot:rerun` (or `qa-pilot rerun <feature>`) after a fix or a deploy. You'll hear what still passes, what broke, which known bugs remain and which look fixed, with Playwright's own report for any failure. If the app's screens changed and only the test is out of date, Claude repairs the test. If the behaviour changed, it asks you first.
 
 To share a report, zip the run folder so the video and trace links keep working. The report shows screenshots of your app, so share it only where that's fine.
 

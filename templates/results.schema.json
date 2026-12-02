@@ -4,58 +4,173 @@
   "title": "QA Pilot run results",
   "type": "object",
   "additionalProperties": false,
-  "required": ["version", "run", "input", "plan", "summary", "scenarios", "otherFindings", "notCovered", "createdData"],
+  "required": [
+    "version",
+    "run",
+    "input",
+    "plan",
+    "summary",
+    "scenarios",
+    "otherFindings",
+    "notCovered",
+    "createdData"
+  ],
   "properties": {
-    "version": { "const": 1 },
+    "version": {
+      "const": 1
+    },
     "run": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "feature", "app", "appName", "environment", "baseUrl", "role", "startedAt", "finishedAt"],
+      "required": [
+        "id",
+        "feature",
+        "app",
+        "appName",
+        "environment",
+        "baseUrl",
+        "role",
+        "startedAt",
+        "finishedAt"
+      ],
       "properties": {
-        "id": { "type": "string", "minLength": 1 },
-        "feature": { "type": "string", "minLength": 1 },
-        "app": { "type": "string", "minLength": 1 },
-        "appName": { "type": "string", "minLength": 1 },
-        "environment": { "type": "string", "minLength": 1 },
-        "baseUrl": { "type": "string", "pattern": "^https?://" },
-        "role": { "type": ["string", "null"] },
-        "startedAt": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}" },
-        "finishedAt": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}" }
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "feature": {
+          "type": "string",
+          "minLength": 1
+        },
+        "app": {
+          "type": "string",
+          "minLength": 1
+        },
+        "appName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "environment": {
+          "type": "string",
+          "minLength": 1
+        },
+        "baseUrl": {
+          "type": "string",
+          "pattern": "^https?://"
+        },
+        "role": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "startedAt": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}"
+        },
+        "finishedAt": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}"
+        }
       }
     },
     "input": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["description", "acceptanceCriteria", "depth"],
+      "required": [
+        "description",
+        "acceptanceCriteria",
+        "depth"
+      ],
       "properties": {
-        "description": { "type": "string" },
-        "acceptanceCriteria": { "type": "array", "items": { "type": "string" } },
-        "depth": { "enum": ["smoke", "full"] }
+        "description": {
+          "type": "string"
+        },
+        "acceptanceCriteria": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "depth": {
+          "enum": [
+            "smoke",
+            "full"
+          ]
+        }
       }
     },
-    "plan": { "type": ["string", "null"] },
+    "plan": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "summary": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["passed", "failed", "blocked", "skipped"],
+      "required": [
+        "passed",
+        "failed",
+        "blocked",
+        "skipped"
+      ],
       "properties": {
-        "passed": { "type": "integer", "minimum": 0 },
-        "failed": { "type": "integer", "minimum": 0 },
-        "blocked": { "type": "integer", "minimum": 0 },
-        "skipped": { "type": "integer", "minimum": 0 }
+        "passed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "blocked": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "skipped": {
+          "type": "integer",
+          "minimum": 0
+        }
       }
     },
-    "scenarios": { "type": "array", "items": { "$ref": "#/$defs/scenario" } },
+    "scenarios": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/scenario"
+      }
+    },
     "otherFindings": {
       "type": "array",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["kind", "page", "detail"],
+        "required": [
+          "kind",
+          "page",
+          "detail"
+        ],
         "properties": {
-          "kind": { "enum": ["console-error", "failed-request", "slow-request", "blocked-navigation", "accessibility", "other"] },
-          "page": { "type": ["string", "null"] },
-          "detail": { "type": "string", "minLength": 1 }
+          "kind": {
+            "enum": [
+              "console-error",
+              "failed-request",
+              "slow-request",
+              "blocked-navigation",
+              "accessibility",
+              "other"
+            ]
+          },
+          "page": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "detail": {
+            "type": "string",
+            "minLength": 1
+          }
         }
       }
     },
@@ -64,8 +179,18 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["item", "reason"],
-        "properties": { "item": { "type": "string" }, "reason": { "type": "string" } }
+        "required": [
+          "item",
+          "reason"
+        ],
+        "properties": {
+          "item": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
       }
     },
     "createdData": {
@@ -73,57 +198,173 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["what", "identifier", "cleanedUp"],
-        "properties": { "what": { "type": "string" }, "identifier": { "type": "string" }, "cleanedUp": { "type": "boolean" } }
+        "required": [
+          "what",
+          "identifier",
+          "cleanedUp"
+        ],
+        "properties": {
+          "what": {
+            "type": "string"
+          },
+          "identifier": {
+            "type": "string"
+          },
+          "cleanedUp": {
+            "type": "boolean"
+          }
+        }
       }
     }
   },
   "$defs": {
-    "path": { "type": ["string", "null"] },
+    "path": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "step": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["n", "action", "expected", "actual", "status", "screenshot", "byTester"],
+      "required": [
+        "n",
+        "action",
+        "expected",
+        "actual",
+        "status",
+        "screenshot",
+        "byTester"
+      ],
       "properties": {
-        "n": { "type": "integer", "minimum": 1 },
-        "action": { "type": "string", "minLength": 1 },
-        "expected": { "type": "array", "items": { "type": "string" } },
-        "actual": { "type": "string" },
-        "status": { "enum": ["passed", "failed", "skipped"] },
-        "screenshot": { "$ref": "#/$defs/path" },
-        "byTester": { "type": "boolean" }
+        "n": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1
+        },
+        "expected": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "actual": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "passed",
+            "failed",
+            "skipped"
+          ]
+        },
+        "screenshot": {
+          "$ref": "#/$defs/path"
+        },
+        "byTester": {
+          "type": "boolean"
+        }
       }
     },
     "networkEntry": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["method", "url", "status"],
+      "required": [
+        "method",
+        "url",
+        "status"
+      ],
       "properties": {
-        "method": { "type": "string" },
-        "url": { "type": "string" },
-        "status": { "type": ["integer", "null"] },
-        "durationMs": { "type": ["number", "null"] },
-        "excerpt": { "type": ["string", "null"] }
+        "method": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "status": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "durationMs": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "excerpt": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
       }
     },
     "failure": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["summary", "expected", "actual", "stepsToReproduce", "suspectedCause", "evidence"],
+      "required": [
+        "summary",
+        "expected",
+        "actual",
+        "stepsToReproduce",
+        "suspectedCause",
+        "evidence"
+      ],
       "properties": {
-        "summary": { "type": "string", "minLength": 1 },
-        "expected": { "type": "string" },
-        "actual": { "type": "string" },
-        "stepsToReproduce": { "type": "array", "items": { "type": "string" } },
-        "suspectedCause": { "type": ["string", "null"] },
+        "summary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "expected": {
+          "type": "string"
+        },
+        "actual": {
+          "type": "string"
+        },
+        "stepsToReproduce": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "suspectedCause": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "evidence": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["screenshots", "console", "network"],
+          "required": [
+            "screenshots",
+            "console",
+            "network"
+          ],
           "properties": {
-            "screenshots": { "type": "array", "items": { "type": "string" } },
-            "console": { "type": "array", "items": { "type": "string" } },
-            "network": { "type": "array", "items": { "$ref": "#/$defs/networkEntry" } }
+            "screenshots": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "console": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "network": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/networkEntry"
+              }
+            }
           }
         }
       }
@@ -132,45 +373,204 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "id", "title", "group", "priority", "kind", "covers", "status", "classification", "severity",
-        "reproducibility", "steps", "failure", "video", "trace", "console", "network"
+        "id",
+        "title",
+        "group",
+        "priority",
+        "kind",
+        "covers",
+        "status",
+        "classification",
+        "severity",
+        "reproducibility",
+        "steps",
+        "failure",
+        "video",
+        "trace",
+        "console",
+        "network"
       ],
       "properties": {
-        "id": { "type": "string", "pattern": "^\\d+\\.\\d+$" },
-        "title": { "type": "string", "minLength": 1 },
-        "group": { "type": "string" },
-        "priority": { "enum": ["P0", "P1", "P2"] },
-        "kind": { "type": "string" },
-        "covers": { "type": "array", "items": { "type": "string" } },
-        "status": { "enum": ["passed", "failed", "blocked", "skipped"] },
-        "classification": { "enum": ["app-bug", "test-problem", "environment", "spec-unclear", null] },
-        "severity": { "enum": ["blocker", "major", "minor", "cosmetic", null] },
-        "reproducibility": { "type": ["string", "null"] },
-        "blockedReason": { "type": ["string", "null"] },
-        "steps": { "type": "array", "items": { "$ref": "#/$defs/step" } },
-        "failure": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/failure" }] },
-        "video": { "$ref": "#/$defs/path" },
-        "trace": { "$ref": "#/$defs/path" },
-        "console": { "$ref": "#/$defs/path" },
-        "network": { "$ref": "#/$defs/path" }
+        "id": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "group": {
+          "type": "string"
+        },
+        "priority": {
+          "enum": [
+            "P0",
+            "P1",
+            "P2"
+          ]
+        },
+        "kind": {
+          "type": "string"
+        },
+        "covers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "status": {
+          "enum": [
+            "passed",
+            "failed",
+            "blocked",
+            "skipped"
+          ]
+        },
+        "classification": {
+          "enum": [
+            "app-bug",
+            "test-problem",
+            "environment",
+            "spec-unclear",
+            null
+          ]
+        },
+        "severity": {
+          "enum": [
+            "blocker",
+            "major",
+            "minor",
+            "cosmetic",
+            null
+          ]
+        },
+        "reproducibility": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "blockedReason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/step"
+          }
+        },
+        "failure": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/failure"
+            }
+          ]
+        },
+        "video": {
+          "$ref": "#/$defs/path"
+        },
+        "trace": {
+          "$ref": "#/$defs/path"
+        },
+        "console": {
+          "$ref": "#/$defs/path"
+        },
+        "network": {
+          "$ref": "#/$defs/path"
+        },
+        "test": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "file",
+                "status"
+              ],
+              "properties": {
+                "file": {
+                  "type": "string",
+                  "pattern": "^tests/.+\\.spec\\.ts$"
+                },
+                "status": {
+                  "enum": [
+                    "stable",
+                    "flaky",
+                    "failing",
+                    "known-bug"
+                  ]
+                }
+              }
+            }
+          ]
+        }
       },
       "allOf": [
         {
-          "if": { "properties": { "status": { "const": "failed" } } },
+          "if": {
+            "properties": {
+              "status": {
+                "const": "failed"
+              }
+            }
+          },
           "then": {
             "properties": {
-              "classification": { "type": "string" },
-              "failure": { "type": "object" }
+              "classification": {
+                "type": "string"
+              },
+              "failure": {
+                "type": "object"
+              }
             }
           }
         },
         {
-          "if": { "properties": { "classification": { "const": "app-bug" } } },
-          "then": { "properties": { "severity": { "type": "string" }, "reproducibility": { "type": "string" } } }
+          "if": {
+            "properties": {
+              "classification": {
+                "const": "app-bug"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "severity": {
+                "type": "string"
+              },
+              "reproducibility": {
+                "type": "string"
+              }
+            }
+          }
         },
         {
-          "if": { "properties": { "status": { "const": "blocked" } } },
-          "then": { "required": ["blockedReason"], "properties": { "blockedReason": { "type": "string" } } }
+          "if": {
+            "properties": {
+              "status": {
+                "const": "blocked"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "blockedReason"
+            ],
+            "properties": {
+              "blockedReason": {
+                "type": "string"
+              }
+            }
+          }
         }
       ]
     }

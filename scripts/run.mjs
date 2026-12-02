@@ -106,6 +106,7 @@ async function start({ pluginRoot, flags, profileFile }) {
     const runRecord = {
         id,
         feature: flags.feature.trim(),
+        featureSlug: slugify(flags.feature),
         app: profile.app,
         appName: profile.name ?? profile.app,
         environment: environmentName,
@@ -133,6 +134,9 @@ async function start({ pluginRoot, flags, profileFile }) {
         runDirectory: relative(process.cwd(), runDirectory) || '.',
         session: runRecord.session,
         pageUrl: browser.pageUrl,
+        featureSlug: runRecord.featureSlug,
+        plan: `qa/specs/${runRecord.featureSlug}.plan.md`,
+        tests: `qa/tests/${runRecord.featureSlug}/`,
         use: `playwright-cli -s=${runRecord.session} <command>`,
     };
 }
@@ -159,6 +163,7 @@ function stop({ pluginRoot, workspace }) {
     runRecord.stoppedAt = new Date().toISOString();
     saveRun(runRecord);
     writeActiveRun(workspace, null);
+    saveFeatureSettings(runRecord);
     return { ok: true, id: runRecord.id, runDirectory: relative(process.cwd(), runRecord.runDirectory) || '.' };
 }
 
@@ -315,6 +320,36 @@ function saveRun(runRecord) {
     if (runRecord.status === 'running') {
         writeActiveRun(runRecord.workspace, runRecord);
     }
+}
+
+/**
+ * Remembers how to rerun a feature's generated tests: its start page, role and environment,
+ * and the run they came from. qa-pilot rerun reads this.
+ *
+ * @param {Record<string, any>} runRecord
+ */
+function saveFeatureSettings(runRecord) {
+    const slug = runRecord.featureSlug ?? slugify(runRecord.feature);
+    const folder = join(runRecord.workspace, 'tests', slug);
+    mkdirSync(folder, { recursive: true });
+    const file = join(folder, 'qa-pilot.json');
+    let previous = {};
+    try {
+        previous = JSON.parse(readFileSync(file, 'utf8'));
+    } catch {
+        // First run of this feature.
+    }
+    const settings = {
+        ...previous,
+        feature: runRecord.feature,
+        role: runRecord.role,
+        environment: runRecord.environment,
+        startPath: runRecord.startPath,
+        plan: `specs/${slug}.plan.md`,
+        lastRun: runRecord.id,
+        updatedAt: new Date().toISOString(),
+    };
+    writeFileSync(file, `${JSON.stringify(settings, null, 2)}\n`);
 }
 
 /**

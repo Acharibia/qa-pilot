@@ -84,19 +84,34 @@ For every approved scenario, in order:
    - **blocked**: you couldn't finish it (an element never appeared after two attempts, more than about 25 actions without progress, or something only the tester can do). Say why, and move on; don't loop.
 7. For an **app bug**, check it reproduces: `qa-pilot run reset` and repeat the steps up to twice more. Record it as, for example, "3 of 3" or "flaky, 1 of 3". Write the shortest steps that show it.
 
-## 5. Finish
+## 5. Close the browser
 
 1. Created data: follow the profile's `data.cleanup` (`ask` by default). If cleaning up, delete only records this run created, through the app's own screens, and note what was removed.
-2. Write `<run folder>/results.json` exactly as in [results-format.md](results-format.md).
-3. `qa-pilot run stop`.
-4. `qa-pilot report --run <run folder>`. If it lists problems, fix `results.json` and run it again until it succeeds. If it warns about missing files, correct the paths. It writes:
+2. `qa-pilot run stop`.
+
+## 6. Turn the scenarios into tests
+
+Each passed scenario and each confirmed app bug becomes a Playwright test the tester can rerun without you exploring again. Follow [test-format.md](test-format.md), and write the files into the folder `qa-pilot run start` named under `tests` (`qa/tests/<feature>/`).
+
+Then check them: `qa-pilot rerun <feature> --repeat 3`. Every test should come back `passed` on all three attempts, or `known-bug` for a bug's test.
+- If a test fails or is flaky because of **the test itself** (a locator that matches two elements, a step that runs before the page is ready), fix the locator or add a wait for the right element. Try up to three rounds.
+- **Never weaken a test to make it pass.** Don't remove or loosen an expect, swap a text check for a visibility check, widen a pattern, mark a passing scenario `test.fail`, or skip it. If a test can only pass by checking less than the scenario promised, stop and ask the tester.
+- A test that is still flaky after three rounds stays in, marked `flaky`, and you tell the tester.
+
+Scenarios that were blocked, skipped, or failed as a test problem, environment problem or unclear spec get no test.
+
+## 7. Report
+
+1. Write `<run folder>/results.json` exactly as in [results-format.md](results-format.md), including each scenario's `test`.
+2. `qa-pilot report --run <run folder>`. If it lists problems, fix `results.json` and run it again until it succeeds. If it warns about missing files, correct the paths. It writes:
    - `report.html`, one page for engineers: failures first, with expected against actual, steps to reproduce, screenshots, network and console evidence, video and trace;
    - `bugs/bug-<id>-….md` for each app bug and `bugs/question-<id>-….md` for each unclear spec, ready to paste into a ticket.
-5. In chat, give the tester:
+3. In chat, give the tester:
    - the counts (passed, failed, blocked, skipped);
    - one line per failure, with its classification and severity;
    - anything odd you saw outside the plan;
+   - how many tests were saved and whether they're stable, plus the rerun command (`/qa-pilot:rerun`, or `qa-pilot rerun <feature>`);
    - the paths to `report.html` and the write-ups.
 
    Offer to open the report (`open` on macOS, `xdg-open` on Linux, `start` on Windows) and to walk through any failure.
-6. Sharing: the report shows screenshots of the tester's app, so **share it only if they ask or agree**. If you have a tool for publishing a page, offer once to publish `report.html` as a shareable page. Otherwise, suggest zipping the run folder, which keeps the video and trace links working, or pasting a write-up into their ticket.
+4. Sharing: the report shows screenshots of the tester's app, so **share it only if they ask or agree**. If you have a tool for publishing a page, offer once to publish `report.html` as a shareable page. Otherwise, suggest zipping the run folder, which keeps the video and trace links working, or pasting a write-up into their ticket.
