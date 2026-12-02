@@ -1,0 +1,23 @@
+// Managed by QA Pilot: rewritten at the start of every run, so changes here are lost.
+// QA Pilot sets the QA_PILOT_* variables; to run these tests yourself, see README.md in this folder.
+import { defineConfig, devices } from '@playwright/test';
+
+const [width, height] = (process.env.QA_PILOT_VIEWPORT ?? '1440x900').split('x').map(Number);
+const isExploring = process.env.QA_PILOT_EXPLORE === '1';
+
+export default defineConfig({
+    testDir: './tests',
+    outputDir: process.env.QA_PILOT_OUTPUT_DIR ?? './test-results',
+    timeout: isExploring ? 0 : 60_000,
+    reporter: [['list']],
+    use: {
+        ...devices['Desktop Chrome'],
+        baseURL: process.env.QA_PILOT_BASE_URL,
+        storageState: process.env.QA_PILOT_STORAGE_STATE || undefined,
+        headless: process.env.QA_PILOT_HEADED !== '1',
+        viewport: { width, height },
+        trace: 'retain-on-failure',
+        screenshot: 'only-on-failure',
+        video: 'retain-on-failure',
+    },
+});

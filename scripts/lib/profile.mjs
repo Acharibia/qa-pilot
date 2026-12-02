@@ -15,6 +15,7 @@ export const DEFAULT_LOGGED_OUT_MARKERS = ['/login', '/signin', '/sign-in', '/au
  *   name?: string,
  *   environments: Record<string, Environment>,
  *   forbidden_hosts?: string[],
+ *   allowed_origins?: string[],
  *   roles?: Record<string, Role>,
  *   default_role?: string,
  *   viewport?: string,
@@ -71,6 +72,11 @@ export function validateProfile(profile) {
     const forbiddenHosts = profile.forbidden_hosts ?? [];
     if (!Array.isArray(forbiddenHosts) || forbiddenHosts.some((host) => typeof host !== 'string')) {
         problems.push('forbidden_hosts must be a list of host names');
+    }
+
+    const allowedOrigins = profile.allowed_origins ?? [];
+    if (!Array.isArray(allowedOrigins) || allowedOrigins.some((origin) => parseUrl(origin)?.origin !== String(origin).replace(/\/$/, ''))) {
+        problems.push('allowed_origins must be a list of origins such as https://login.example.com (no paths)');
     }
 
     const environments = profile.environments;
@@ -168,6 +174,19 @@ export function resolveRole(profile, name) {
  */
 export function environmentUrl(environment, path) {
     return new URL(path ?? '/', environment.url).toString();
+}
+
+/**
+ * The origins a test may navigate to: the environment's own, plus the profile's extra
+ * allowed origins (single sign-on, payment pages).
+ *
+ * @param {Profile} profile
+ * @param {Environment} environment
+ * @returns {string[]}
+ */
+export function allowedOriginsFor(profile, environment) {
+    const origins = [new URL(environment.url).origin, ...(profile.allowed_origins ?? []).map((origin) => new URL(origin).origin)];
+    return [...new Set(origins)];
 }
 
 /**

@@ -1,0 +1,5 @@
+node_modules
+test-results/
+.active-run.json
+.playwright-cli/
+runs/*/explore.log

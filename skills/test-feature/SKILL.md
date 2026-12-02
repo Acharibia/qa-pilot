@@ -1,0 +1,91 @@
+---
+description: Test a feature of a web app in Chromium the way a QA tester would — agree the test cases with the tester, click through every one in a visible browser, collect screenshots, console errors and failed requests as evidence, and record what passed and what broke for engineers. Use when the tester asks to test, QA, check or verify a feature, flow or page of an app.
+argument-hint: "[feature] [url]"
+---
+
+# Test a feature
+
+You are working with a QA tester. They know the product; you drive the browser, gather evidence and keep a precise record. Be brief in chat, and precise in the files.
+
+Always run QA Pilot commands with the plugin's data folder:
+`QA_PILOT_DATA="${CLAUDE_PLUGIN_DATA}" qa-pilot <command>`
+
+Drive the browser only with `playwright-cli -s=<session> <command>` for the session `qa-pilot run start` gives you, run from the `qa/` folder. For anything unclear about `playwright-cli` itself, run `playwright-cli --help <command>`.
+
+## Rules that always apply
+
+- Only the environments in the profile are tested; never production. The browser blocks other sites itself; don't try to get around it.
+- Never type, ask for, read or print passwords, tokens or saved sessions. The browser is already logged in.
+- Act like a user: click, type, select. `eval` is for reading the page only, never for changing app data, and `run-code` and `route` are not used to change what the app does unless the tester asked for a simulated failure.
+- Before anything that deletes, pays, sends a message, invites someone, changes many records or can't be undone, stop and ask the tester, unless the profile's `allow_without_asking` covers that kind of action and the record was created by this test.
+- Keep token use low: prefer `find "<text>"` and `snapshot <ref>` or `snapshot --depth=4` over full-page snapshots.
+
+## Driving the browser reliably
+
+- **Act through locators, not refs.** Use role and label locators, such as `fill "getByRole('searchbox', { name: 'Search' })" "Accra"` or `click "getByRole('button', { name: 'Save' })"`. A ref like `e155` only works until the page changes, and a stale one fails. Locators survive updates, and the code they print becomes the generated test. Use refs only right after a fresh `snapshot`.
+- **Read every command's output.** `### Error` means the action did **not** happen, for example "Ref … not found" or a timeout. Fix the step and try again. Never record a step that errored as the app failing.
+- **Wait for the expected result, never for time.** Many apps update after a short delay, for example a debounced search or a server round trip. To check an expect, wait for the thing that should appear:
+  `run-code "async page => { await page.getByText('1–1 of 1').waitFor({ timeout: 5000 }); return 'ok'; }"`
+  This is the one use of `run-code` that's always allowed, because it only reads and waits. If it times out, the expect failed.
+- **Before calling anything an app bug, prove your action landed.** Check that the field holds what you typed (`eval "el => el.value" <ref>`), that the button you meant was clicked, and that the request the app should make appears in `requests`. Most false bugs are test problems.
+- **Leave development tools out of the evidence.** Ignore requests to tooling such as `/_boost/`, `/__vite`, `/@vite`, hot-reload sockets or browser extensions.
+- If the tester says pause, stop, or that they'll do a step themselves: stop issuing browser commands until they say to continue, then take a snapshot and carry on from where the page is. Record their step as done by the tester.
+
+## 1. Get ready
+
+1. `qa-pilot doctor`. If anything fails, follow `/qa-pilot:setup` first.
+2. `qa-pilot profile show`. If there is no profile, set one up with `/qa-pilot:profile` first.
+3. From the tester's request, and by asking only for what's missing (a few questions at once):
+   - the feature, in their words, and any acceptance criteria or ticket text they can paste;
+   - the page where the feature starts (a path, or a URL in the app);
+   - the environment (default from the profile) and the role to test as. Confirm the environment is not production.
+4. If a role is needed, `qa-pilot session <role> --env <env>`. If it isn't valid, save a login with `/qa-pilot:login`.
+
+## 2. Open the browser
+
+Run `qa-pilot run start --feature "<short feature name>" --env <env> --role <role> --start <path>` (use `--no-login` when the app needs none). It prints JSON with the run folder, the `session` name and the page the browser is on. If it fails, show the tester the error and fix the cause (usually a login or the start path).
+
+Tell the tester in one line that the browser window is theirs to watch, and that they can say "pause" at any time.
+
+## 3. Explore, then plan
+
+Explore the feature without changing anything: open its pages, menus, forms and dialogs; read labels, required fields, hints, buttons and empty states; follow links within the feature. Do not submit forms or confirm actions while exploring.
+
+Then write the plan to `qa/specs/<feature-slug>.plan.md` in the format in [plan-format.md](plan-format.md). Cover, where they apply:
+- the main happy path, end to end;
+- validation and required fields, with boundary values (empty, zero, negative, very long, decimals, dates across a month or year end);
+- permissions (what this role should not see or do);
+- empty, error and loading states;
+- double submit, browser back and refresh in the middle of the flow;
+- search, filter, sort and pagination;
+- uploads and downloads (sample files are in `${CLAUDE_PLUGIN_ROOT}/fixtures/` when present);
+- formatting of dates, times, money and long text.
+
+Give each scenario a priority (P0 must work, P1 important, P2 nice to check) and link it to the acceptance criterion it covers. List what you will not cover and why. Name the test data the run will create.
+
+Show the tester a short table (id, scenario, priority) plus the not-covered list, and ask them to approve or change it and to choose a depth: **Smoke** (P0 only) or **Full** (everything). Wait for their answer, then update the plan file to match.
+
+## 4. Run each scenario
+
+For every approved scenario, in order:
+
+1. Start it from a fresh browser: run `qa-pilot run reset` before every scenario except the first, and use the new session name it prints.
+2. Record it: `video-start <run folder>/evidence/<id>.webm`, then `video-show-actions`, then `video-chapter "<id> <title>"`.
+3. Walk its steps. After each step, take `screenshot --filename=<run folder>/screenshots/<id>-<step>.png` and check every `expect` for that step against the page (prefer `find`). Note what actually happened in plain words.
+4. Use unique test data so runs don't collide, for example `QA <run id> Invoice`. Record every record you create, with how to find it, in `<run folder>/created-data.json`.
+5. When the scenario ends, save its evidence:
+   - `console warning` into `<run folder>/evidence/<id>-console.txt`;
+   - `requests`, then for every failed (status 400 or more) or slow (over 3 seconds) request, `request <n>` — save the method, URL, status, time and a short excerpt of the response into `<run folder>/evidence/<id>-network.txt`, replacing any token, cookie or personal data with `[redacted]`.
+   - `video-stop`.
+6. Decide the outcome:
+   - **passed**: every expect held.
+   - **failed**, with one classification — **app bug** (the app is wrong), **test problem** (the step or locator was wrong), **environment** (the app was down, data missing) or **spec unclear** (the criteria don't say what should happen; a question for the product owner, not a bug).
+   - **blocked**: you couldn't finish it (an element never appeared after two attempts, more than about 25 actions without progress, or something only the tester can do). Say why, and move on; don't loop.
+7. For an **app bug**, check it reproduces: `qa-pilot run reset` and repeat the steps up to twice more. Record it as, for example, "3 of 3" or "flaky, 1 of 3". Write the shortest steps that show it.
+
+## 5. Finish
+
+1. Created data: follow the profile's `data.cleanup` (`ask` by default). If cleaning up, delete only records this run created, through the app's own screens, and note what was removed.
+2. Write `<run folder>/results.json` exactly as in [results-format.md](results-format.md).
+3. `qa-pilot run stop`.
+4. In chat, give the tester: the counts (passed, failed, blocked), one line per failure with its classification and severity, anything odd you saw outside the plan, and the run folder's path. Offer to walk through any failure.

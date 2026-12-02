@@ -15,6 +15,11 @@ environments:
 forbidden_hosts:
   - example.com
 
+# Other sites a test may go to, such as single sign-on or a payment sandbox.
+# The app's own environment is always allowed; anything else is blocked.
+allowed_origins: []
+#  - https://login.example-sso.com
+
 # One entry per kind of user. Remove the whole block if the app needs no login.
 roles:
   admin:

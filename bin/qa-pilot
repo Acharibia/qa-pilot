@@ -11,6 +11,7 @@ const commands = {
     profile: { script: 'profile.mjs', summary: 'init | validate | show the app profile (qa-pilot.yml)' },
     login: { script: 'login.mjs', summary: 'Log in by hand in a visible browser and save the session for a role' },
     session: { script: 'session.mjs', summary: 'Check whether saved logins still work (--all for every role)' },
+    run: { script: 'run.mjs', summary: 'start | reset | stop | status the browser a test run drives' },
     version: { script: 'version.mjs', summary: 'Print the qa-pilot, Playwright and playwright-cli versions' },
 };
 

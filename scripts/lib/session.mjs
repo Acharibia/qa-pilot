@@ -62,8 +62,11 @@ export async function checkSession({ pluginRoot, sessionFile, environment, role,
     try {
         const context = await browser.newContext({ storageState: sessionFile, viewport: parseViewport(viewport) });
         const page = await context.newPage();
-        await page.goto(checkedUrl, { waitUntil: 'domcontentloaded', timeout: 30_000 });
-        await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => {});
+        await page.goto(checkedUrl, { waitUntil: 'load', timeout: 30_000 });
+        const isOnLoginPage = (url) => markers.some((value) => url.pathname.toLowerCase().includes(value.toLowerCase()));
+        // Single-page apps may redirect to the login page after the page has loaded, so give
+        // them a moment (Playwright advises against waiting for network idle).
+        await page.waitForURL(isOnLoginPage, { timeout: 2_000 }).catch(() => {});
 
         const landedOn = page.url();
         const landedPath = new URL(landedOn).pathname.toLowerCase();
