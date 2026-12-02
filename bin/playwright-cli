@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Runs the playwright-cli bundled with qa-pilot, so every tester uses the same version.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+CLI="$ROOT/node_modules/.bin/playwright-cli"
+
+if [[ ! -x "$CLI" ]]; then
+    echo "qa-pilot: Playwright isn't installed yet. Run: qa-pilot doctor --fix" >&2
+    exit 127
+fi
+
+exec "$CLI" "$@"

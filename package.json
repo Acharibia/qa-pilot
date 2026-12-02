@@ -1,0 +1,17 @@
+{
+  "name": "qa-pilot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Claude Code plugin for feature testing in Chromium with Playwright.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "validate": "claude plugin validate . --strict"
+  },
+  "dependencies": {
+    "@playwright/cli": "^0.1.25",
+    "@playwright/test": "^1.65.2"
+  }
+}

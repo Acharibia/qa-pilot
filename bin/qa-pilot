@@ -1,0 +1,32 @@
+#!/usr/bin/env node
+import { realpathSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const pluginRoot = dirname(dirname(realpathSync(fileURLToPath(import.meta.url))));
+
+/** @type {Record<string, { script: string, summary: string }>} */
+const commands = {
+    doctor: { script: 'doctor.mjs', summary: 'Check Node, dependencies and Chromium; --fix installs what is missing' },
+    version: { script: 'version.mjs', summary: 'Print the qa-pilot, Playwright and playwright-cli versions' },
+};
+
+const [name, ...args] = process.argv.slice(2);
+
+if (!name || name === 'help' || name === '--help' || name === '-h') {
+    console.log('Usage: qa-pilot <command> [options]\n');
+    for (const [command, { summary }] of Object.entries(commands)) {
+        console.log(`  ${command.padEnd(10)} ${summary}`);
+    }
+    process.exit(0);
+}
+
+const command = commands[name];
+
+if (!command) {
+    console.error(`Unknown command "${name}". Run "qa-pilot help" for the list.`);
+    process.exit(2);
+}
+
+const module = await import(pathToFileURL(join(pluginRoot, 'scripts', command.script)).href);
+process.exitCode = await module.run({ pluginRoot, args });

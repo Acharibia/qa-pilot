@@ -1,0 +1,15 @@
+{
+  "name": "qa-pilot",
+  "owner": {
+    "name": "Marshall Achabs"
+  },
+  "description": "QA Pilot: feature testing in Chromium with Claude Code and Playwright.",
+  "plugins": [
+    {
+      "name": "qa-pilot",
+      "source": "./",
+      "description": "Test a feature of a web app in Chromium and get a report plus a rerunnable Playwright test.",
+      "category": "testing"
+    }
+  ]
+}

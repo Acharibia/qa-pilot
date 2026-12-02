@@ -1,0 +1,11 @@
+{
+  "name": "qa-pilot",
+  "displayName": "QA Pilot",
+  "version": "0.1.0",
+  "description": "Test a feature of a web app in Chromium: Claude plans the cases, clicks through them, and hands back a report for engineers plus a rerunnable Playwright test.",
+  "author": {
+    "name": "Marshall Achabs"
+  },
+  "license": "MIT",
+  "keywords": ["qa", "testing", "playwright", "chromium", "e2e"]
+}

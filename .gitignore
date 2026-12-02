@@ -1,0 +1,7 @@
+node_modules/
+qa-runs/
+.playwright-cli/
+test-results/
+playwright-report/
+*.auth.json
+.DS_Store
