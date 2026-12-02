@@ -11,7 +11,7 @@ import {
     resolveRole,
     sessionPath,
 } from './lib/profile.mjs';
-import { checkSession, loadChromium, parseViewport } from './lib/session.mjs';
+import { BROWSER_APP_NAME, bringBrowserToFront, checkSession, loadChromium, parseViewport } from './lib/session.mjs';
 
 const DEFAULT_TIMEOUT_MINUTES = 10;
 
@@ -54,7 +54,7 @@ export async function run({ pluginRoot, args }) {
     const canAutoClose = Boolean(role.check?.url);
 
     output.progress(
-        `A Chromium window is opening on ${loginUrl}.\n` +
+        `A browser window ("${BROWSER_APP_NAME}") is opening on ${loginUrl}.\n` +
             (canAutoClose
                 ? `Log in as "${roleName}" on ${environmentName}; the window closes by itself once you're in.`
                 : `Log in as "${roleName}" on ${environmentName}, then close the window to save the session.`) +
@@ -79,6 +79,7 @@ export async function run({ pluginRoot, args }) {
     await page.goto(loginUrl, { waitUntil: 'domcontentloaded' }).catch((error) => {
         output.progress(`Could not open ${loginUrl}: ${error.message.split('\n')[0]}. Navigate there in the window.`);
     });
+    bringBrowserToFront();
 
     const { reason, state } = await watcher.outcome;
     if (reason === 'logged-in') {

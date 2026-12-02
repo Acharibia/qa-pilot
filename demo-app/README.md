@@ -33,7 +33,7 @@ Club Fees is a small invoices app with a sign-in page, a searchable list split i
 
 5. Check the saved tests against both versions: `qa-pilot rerun` on the `buggy` environment should report the bugs' tests as `known-bug`, and with `--env clean` as `known-bug-now-passes` and everything else `passed`.
 
-Keep a note of the scores per plugin version, so a change that makes QA Pilot miss more bugs or raise more false alarms shows up.
+Add each score to [scores.md](scores.md), so a change that makes QA Pilot miss more bugs or raise more false alarms shows up.
 
 ## The bugs
 

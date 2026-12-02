@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { existsSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -12,6 +13,19 @@ import { DEFAULT_LOGGED_OUT_MARKERS, environmentUrl } from './profile.mjs';
 export function loadChromium(pluginRoot) {
     const require = createRequire(join(pluginRoot, 'package.json'));
     return require('@playwright/test').chromium;
+}
+
+/** What the browser Playwright installs is called on screen. */
+export const BROWSER_APP_NAME = 'Google Chrome for Testing';
+
+/**
+ * Brings the visible test browser in front of other windows, so the tester doesn't have
+ * to hunt for it (macOS opens it behind the terminal, and Stage Manager tucks it aside).
+ */
+export function bringBrowserToFront() {
+    if (process.platform === 'darwin') {
+        spawnSync('osascript', ['-e', `tell application "${BROWSER_APP_NAME}" to activate`], { timeout: 5_000 });
+    }
 }
 
 /**

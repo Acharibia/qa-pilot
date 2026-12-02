@@ -18,7 +18,9 @@ const STATUS_ORDER = { failed: 0, blocked: 1, passed: 2, skipped: 3 };
 export function renderReport({ results, runDirectory }) {
     const { run, summary } = results;
     const media = createMedia(runDirectory);
-    const attention = results.scenarios.filter((scenario) => scenario.status === 'failed' || scenario.status === 'blocked');
+    const attention = results.scenarios
+        .filter((scenario) => scenario.status === 'failed' || scenario.status === 'blocked')
+        .sort((a, b) => Number(Boolean(a.duplicateOf)) - Number(Boolean(b.duplicateOf)) || compareIds(a.id, b.id));
     const ordered = [...results.scenarios].sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || compareIds(a.id, b.id));
 
     const body = `
@@ -152,6 +154,18 @@ function attentionCard(results, scenario, media) {
         return `<article class="card card-${escape(scenario.status)}">
   <header><p class="scenario-id">${escape(scenario.id)}</p><h3>${escape(humanize(scenario.title))}</h3><div class="chips">${chips}</div></header>
   <p>${escape(scenario.blockedReason ?? 'The scenario could not be finished.')}</p>
+</article>`;
+    }
+
+    if (scenario.duplicateOf) {
+        return `<article class="card card-duplicate" id="scenario-${escape(scenario.id)}">
+  <header>
+    <p class="scenario-id">${escape(scenario.id)} · ${escape(humanize(scenario.title))}</p>
+    <h3>Same cause as <a href="#scenario-${escape(scenario.duplicateOf)}">${escape(scenario.duplicateOf)}</a></h3>
+    <div class="chips">${chips}</div>
+  </header>
+  <p>${escape(failure.summary)}</p>
+  <p class="muted">${escape(failure.actual)}</p>
 </article>`;
     }
 
@@ -426,6 +440,8 @@ h4 { margin: 18px 0 6px; font-size: 13px; text-transform: uppercase; letter-spac
 .card { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--failed); border-radius: var(--radius); padding: 20px 24px; margin-bottom: 18px; }
 .card header { margin-bottom: 4px; }
 .card-blocked { border-left-color: var(--blocked); }
+.card-duplicate { border-left-color: var(--border); padding-top: 14px; padding-bottom: 6px; }
+.card-duplicate h3 { font-size: 16px; }
 .scenario-id { margin: 0; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { display: inline-block; border: 1px solid var(--border); border-radius: 999px; padding: 0 9px; font-size: 12.5px; color: var(--muted); }

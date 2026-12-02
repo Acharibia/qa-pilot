@@ -54,6 +54,7 @@ describe('resolving environments and roles', () => {
         const profile = validProfile();
 
         assert.equal(resolveEnvironment(profile, undefined).name, 'staging');
+        assert.equal(resolveEnvironment(profile, 'default').name, 'staging', '"default" means the default environment');
         assert.equal(resolveRole(profile, undefined).name, 'admin');
     });
 

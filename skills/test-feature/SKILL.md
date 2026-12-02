@@ -39,25 +39,30 @@ Drive the browser only with `playwright-cli -s=<session> <command>` for the sess
    - the feature, in their words, and any acceptance criteria or ticket text they can paste;
    - the page where the feature starts (a path, or a URL in the app);
    - the environment (default from the profile) and the role to test as. Confirm the environment is not production.
-4. If a role is needed, `qa-pilot session <role> --env <env>`. If it isn't valid, save a login with `/qa-pilot:login`.
+4. If a role is needed, `qa-pilot session <role>` (add `--env <name>` only for an environment other than the profile's default). If it isn't valid, save a login with `/qa-pilot:login`.
 
 ## 2. Open the browser
 
-Run `qa-pilot run start --feature "<short feature name>" --env <env> --role <role> --start <path>` (use `--no-login` when the app needs none). It prints JSON with the run folder, the `session` name and the page the browser is on. If it fails, show the tester the error and fix the cause (usually a login or the start path).
+Run `qa-pilot run start --feature "<short feature name>" [--env <name>] --role <role> --start <path>` (use `--no-login` when the app needs none). It prints JSON with the run folder, the `session` name and the page the browser is on. If it fails, show the tester the error and fix the cause (usually a login or the start path).
 
-Tell the tester in one line that the browser window is theirs to watch, and that they can say "pause" at any time.
+Tell the tester in one line that the browser window (**Google Chrome for Testing**, in the Dock or under ⌘ Tab if it's hidden) is theirs to watch, and that they can say "pause" at any time.
 
 ## 3. Explore, then plan
 
 Explore the feature without changing anything: open its pages, menus, forms and dialogs; read labels, required fields, hints, buttons and empty states; follow links within the feature. Do not submit forms or confirm actions while exploring.
 
-Then write the plan to `qa/specs/<feature-slug>.plan.md` in the format in [plan-format.md](plan-format.md). Cover, where they apply:
+Then write the plan to `qa/specs/<feature-slug>.plan.md` in the format in [plan-format.md](plan-format.md).
+
+**Write each expect from what the app *should* do, never from what it does now.** Use the acceptance criteria, the tester's words and good practice for this kind of screen. The app you explored may already be wrong, so copying its current behaviour into an expect turns its bugs into "expected results". For example, a search with no matches should tell the user nothing matched, not just show an empty list. A money field should keep the decimals you typed.
+
+Cover, where they apply:
 - the main happy path, end to end;
-- validation and required fields, with boundary values (empty, zero, negative, very long, decimals, dates across a month or year end);
-- permissions (what this role should not see or do);
-- empty, error and loading states;
+- validation and required fields, with boundary values: empty, zero, negative, very long, dates across a month or year end, and **amounts with decimals** (for example 150.75), checked to be saved and shown exactly;
+- **the effects of a change everywhere they should show**: after creating, paying, editing or deleting, check every page that shows that data (lists, totals, balances, counts, the detail page), and check it again after a reload;
+- permissions: what this role should not see **and should not be able to do**, and the same screens as each other role the feature mentions (see "More than one role" below);
+- empty, error and loading states, each with a clear message;
 - double submit, browser back and refresh in the middle of the flow;
-- search, filter, sort and pagination;
+- search: a different case (`accra`, `ACCRA`), part of a word, extra spaces, no matches. Also filter, sort and pagination, including that nothing repeats or goes missing between pages;
 - uploads and downloads (sample files are in `${CLAUDE_PLUGIN_ROOT}/fixtures/` when present);
 - formatting of dates, times, money and long text.
 
@@ -75,14 +80,21 @@ For every approved scenario, in order:
 4. Use unique test data so runs don't collide, for example `QA <run id> Invoice`. Record every record you create, with how to find it, in `<run folder>/created-data.json`.
 5. When the scenario ends, save its evidence:
    - `console warning` into `<run folder>/evidence/<id>-console.txt`;
-   - `requests`, then for every failed (status 400 or more) or slow (over 3 seconds) request, `request <n>` — save the method, URL, status, time and a short excerpt of the response into `<run folder>/evidence/<id>-network.txt`, replacing any token, cookie or personal data with `[redacted]`.
+   - `requests`, then for every failed (status 400 or more) or slow (over 3 seconds) request, `request <n>`. Save the method, URL, status, time and a short excerpt of the response into `<run folder>/evidence/<id>-network.txt`, replacing any token, cookie or personal data with `[redacted]`. Every failed request and every console error the scenario didn't expect also goes into `otherFindings`, **naming the page, the request's method, URL and status, or the error's message**, once per distinct problem.
    - `qa-pilot evidence trace <id>`, which saves `evidence/<id>-trace.zip` for engineers to open with `npx playwright show-trace`. Do it before the next `qa-pilot run reset`, which starts a new trace in the same place;
    - `video-stop`.
-6. Decide the outcome:
+6. Decide the outcome. **Never write off a problem you noticed.** If something is wrong, even if it's small, outside the expects, or "just UX", record it. It's either a failure with severity `minor` or `cosmetic`, or an entry in `otherFindings`. Never leave it as a remark in `actual` under a passed step.
    - **passed**: every expect held.
    - **failed**, with one classification — **app bug** (the app is wrong), **test problem** (the step or locator was wrong), **environment** (the app was down, data missing) or **spec unclear** (the criteria don't say what should happen; a question for the product owner, not a bug).
    - **blocked**: you couldn't finish it (an element never appeared after two attempts, more than about 25 actions without progress, or something only the tester can do). Say why, and move on; don't loop.
-7. For an **app bug**, check it reproduces: `qa-pilot run reset` and repeat the steps up to twice more. Record it as, for example, "3 of 3" or "flaky, 1 of 3". Write the shortest steps that show it.
+7. **One cause, one bug.** When a later scenario fails for a cause an earlier one already reported (the same wrong formatting, say, on another page), mark it failed with `duplicateOf` set to the first scenario's id. Add only what's new, such as where else it shows, rather than a second full write-up.
+8. For an **app bug**, check it reproduces: `qa-pilot run reset` and repeat the steps up to twice more. Record it as, for example, "3 of 3" or "flaky, 1 of 3". Write the shortest steps that show it.
+
+### More than one role
+
+When scenarios need a different role (for example checking that a viewer can't delete), run them after the others. Run `qa-pilot run stop`, then `qa-pilot run start --feature "<same feature name> as <role>" --role <role> --start <path>`, and use the new run folder for their evidence. Then record them in the **first** run's `results.json` with evidence paths that point to the other folder (for example `../<other run id>/screenshots/6.1-01.png`), so the tester gets one report. Leave the second run folder in place.
+
+Checking a permission means trying it, not only looking for the button. Attempt the action on a record this run created, asking the tester first if it's destructive and the profile doesn't allow it. If it works when it shouldn't, that's the bug.
 
 ## 5. Close the browser
 

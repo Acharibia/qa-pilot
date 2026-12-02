@@ -138,6 +138,21 @@ describe('qa-pilot report', () => {
         assert.match(bug, /POST \/payments → 200 \(120 ms\)/);
     });
 
+    it('shows a repeat of an earlier cause briefly, without a second write-up', () => {
+        const results = sampleResults();
+        results.summary.failed = 3;
+        results.scenarios.push(
+            scenario({ id: '2.3', title: 'overpayment-on-detail-page', status: 'failed', classification: 'app-bug', severity: 'major', reproducibility: '2 of 2', duplicateOf: '2.1', failure: failure('Also accepted from the invoice page') }),
+        );
+        const runDirectory = makeRun(results);
+
+        execFileSync(join(pluginRoot, 'bin', 'qa-pilot'), ['report', '--run', runDirectory], { encoding: 'utf8' });
+        const html = readFileSync(join(runDirectory, 'report.html'), 'utf8');
+
+        assert.match(html, /Same cause as <a href="#scenario-2\.1">2\.1<\/a>/);
+        assert.equal(readdirSync(join(runDirectory, 'bugs')).filter((name) => name.startsWith('bug-2.3')).length, 0);
+    });
+
     it('refuses to make a report from results that need fixing', () => {
         const results = sampleResults();
         results.summary.failed = 0;

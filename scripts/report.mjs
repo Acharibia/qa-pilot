@@ -40,7 +40,11 @@ export async function run({ pluginRoot, args }) {
     const bugsFolder = join(runDirectory, 'bugs');
     rmSync(bugsFolder, { recursive: true, force: true });
     const writeUps = results.scenarios.filter(
-        (scenario) => scenario.status === 'failed' && scenario.failure && (scenario.classification === 'app-bug' || scenario.classification === 'spec-unclear'),
+        (scenario) =>
+            scenario.status === 'failed' &&
+            scenario.failure &&
+            !scenario.duplicateOf &&
+            (scenario.classification === 'app-bug' || scenario.classification === 'spec-unclear'),
     );
     const bugs = [];
     if (writeUps.length > 0) {

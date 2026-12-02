@@ -134,7 +134,8 @@ export function validateProfile(profile) {
  * @returns {{ name: string, environment: Environment }}
  */
 export function resolveEnvironment(profile, name) {
-    if (typeof name === 'string') {
+    // "default" means the profile's default, unless an environment is actually called that.
+    if (typeof name === 'string' && !(name === 'default' && !profile.environments.default)) {
         const environment = profile.environments[name];
         if (!environment) {
             throw new ProfileError(`Unknown environment "${name}". Known: ${Object.keys(profile.environments).join(', ')}`);

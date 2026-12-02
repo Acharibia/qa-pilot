@@ -512,6 +512,13 @@
               }
             }
           ]
+        },
+        "duplicateOf": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^\\d+\\.\\d+$"
         }
       },
       "allOf": [

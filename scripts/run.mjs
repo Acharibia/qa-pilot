@@ -12,7 +12,7 @@ import {
     resolveRole,
     sessionPath,
 } from './lib/profile.mjs';
-import { checkSession } from './lib/session.mjs';
+import { bringBrowserToFront, checkSession } from './lib/session.mjs';
 import { ensureWorkspace, readActiveRun, runStamp, slugify, WORKSPACE_FOLDER, writeActiveRun } from './lib/workspace.mjs';
 
 const SESSION_WAIT_MS = 60_000;
@@ -135,6 +135,7 @@ async function start({ pluginRoot, flags, profileFile }) {
         session: runRecord.session,
         pageUrl: browser.pageUrl,
         featureSlug: runRecord.featureSlug,
+        browserWindow: runRecord.headed ? 'Google Chrome for Testing' : null,
         plan: `qa/specs/${runRecord.featureSlug}.plan.md`,
         tests: `qa/tests/${runRecord.featureSlug}/`,
         use: `playwright-cli -s=${runRecord.session} <command>`,
@@ -222,6 +223,9 @@ async function launchExploreSession({ pluginRoot, runRecord }) {
 
         if (!/Paused/.test(resumed.stdout ?? '')) {
             throw new RunError(`The browser didn't reach the start page. Log: ${logFile}\n${tail(logFile)}`);
+        }
+        if (runRecord.headed) {
+            bringBrowserToFront();
         }
 
         return { session, pid: child.pid, pageUrl };
