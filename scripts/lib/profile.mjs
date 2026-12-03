@@ -32,6 +32,7 @@ export const DEFAULT_IGNORED_REQUESTS = ['/_boost/', '/@vite', '/__vite', '/@id/
  *   hide_selectors?: string[],
  *   hide_dev_overlays?: boolean,
  *   ignore_requests?: string[],
+ *   source?: { repo?: string, base_branch?: string },
  * }} Profile
  */
 
@@ -166,6 +167,14 @@ export function validateProfile(profile) {
             problems.push(`${key} must be a list of text`);
         }
     }
+    if (profile.source !== undefined && profile.source !== null) {
+        if (typeof profile.source !== 'object' || (profile.source.repo !== undefined && typeof profile.source.repo !== 'string')) {
+            problems.push("source.repo must be the path to the app's code, e.g. ../my-app");
+        }
+        if (profile.source.base_branch !== undefined && typeof profile.source.base_branch !== 'string') {
+            problems.push('source.base_branch must be a branch name, e.g. main');
+        }
+    }
     if (profile.hide_dev_overlays !== undefined && typeof profile.hide_dev_overlays !== 'boolean') {
         problems.push('hide_dev_overlays must be true or false');
     }
@@ -245,6 +254,18 @@ export function allowedOriginsFor(profile, environment) {
 export function hiddenSelectorsFor(profile) {
     const overlays = profile.hide_dev_overlays === false ? [] : DEFAULT_HIDDEN_OVERLAYS;
     return [...new Set([...overlays, ...(profile.hide_selectors ?? [])])];
+}
+
+/**
+ * The folder holding the app's code, from source.repo (relative to the profile's folder).
+ *
+ * @param {Profile | null | undefined} profile
+ * @param {string} profilePath
+ * @returns {string | null}
+ */
+export function sourceRepositoryFor(profile, profilePath) {
+    const repo = profile?.source?.repo;
+    return typeof repo === 'string' && repo.trim() !== '' ? resolve(dirname(profilePath), repo.replace(/^~(?=\/|$)/, homedir())) : null;
 }
 
 /**

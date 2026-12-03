@@ -56,7 +56,8 @@ QA Pilot commands work from the app's folder (where `qa-pilot.yml` is) or any fo
    - the environment (default from the profile) and the role to test as. Confirm the environment is not production;
    - **who should not be able to use it.** If the profile has only one role, or none that should be refused, offer to add one and save its login now (`/qa-pilot:login`), so permissions can be tried, not just assumed. If they'd rather not, list it under "not covered".
 4. If a role is needed, `qa-pilot session <role>` (add `--env <name>` only for an environment other than the profile's default). If it isn't valid, save a login with `/qa-pilot:login`.
-5. If an earlier run of this feature was interrupted (`qa-pilot results status` shows scenarios left), offer to carry on with it (see "Resuming a run" below) instead of starting again.
+5. To test a branch, pull request or fix rather than a whole feature, use `/qa-pilot:test-change`, which plans from the code change.
+6. If an earlier run of this feature was interrupted (`qa-pilot results status` shows scenarios left), offer to carry on with it (see "Resuming a run" below) instead of starting again.
 
 ## 2. Open the browser
 
@@ -71,7 +72,18 @@ Tell the tester in one line that the run has started and that they can say "paus
 
 ## 3. Explore, then plan
 
-Explore the feature without changing anything: open its pages, menus, forms and dialogs; read labels, required fields, hints, buttons and empty states; follow links within the feature. Do not submit forms or confirm actions while exploring. Reading the app's code (if the tester has it open) is fine for understanding rules and messages, but expects still come from what the app should do.
+Explore the feature without changing anything: open its pages, menus, forms and dialogs; read labels, required fields, hints, buttons and empty states; follow links within the feature. Do not submit forms or confirm actions while exploring.
+
+**If the tester would rather show the flow than describe it**, run `qa-pilot record --feature "<name>" [--role <role>] --start <path>` (Bash timeout 1,500,000 ms). The recorder opens logged in; they click through the flow once and close the window, and the steps are saved as Playwright code in `qa/recordings/`. Read the recording as the happy path, in their own order and data, then add the edge cases, validation and permission scenarios around it. The recorder window isn't limited to the app, so tell them to stay in it.
+
+**If the profile has `source.repo` (the app's code), read it while planning.** It tells you what the app intends, and catches what exploring misses:
+- **routes** for the feature's URLs and every action they accept, including ones no button shows;
+- **authorization** (policies, guards, middleware, permission checks) for who may see and do each thing. That becomes the permission scenarios, and explains a 403;
+- **validation rules and their messages** for the boundaries to try and the exact text to expect;
+- **the screens' components** for every control, state and message, including error and empty states you couldn't reach;
+- **anything shared** (a component, rule or widget other screens use), for `alsoAffects` if it breaks.
+
+Read only; never change the app's code. List the files you relied on under the plan's overview (`**Sources:** …`). Expects still come from what the app *should* do: code that contradicts the criteria or good practice is a finding, not the expected result.
 
 Then write the plan to `qa/specs/<feature-slug>.plan.md` in the format in [plan-format.md](plan-format.md).
 

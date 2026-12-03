@@ -9,6 +9,8 @@ Plans follow Playwright's own test-plan format (used by its planner, generator a
 
 <One paragraph: what the feature does, who uses it, and where it starts.>
 
+**Sources:** <the app's files you read while planning, if any, e.g. `app/Policies/DisciplinaryCasePolicy.php`>
+
 **Acceptance criteria:**
 - AC1: <criterion, as the tester gave it>
 - AC2: <…>

@@ -16,6 +16,8 @@ const commands = {
     results: { script: 'results.mjs', summary: 'status | build: which scenarios are recorded, and results.json from them' },
     fixtures: { script: 'fixtures.mjs', summary: 'List the sample upload files; large --mb N makes an oversized one' },
     clean: { script: 'clean.mjs', summary: 'List (and with --yes remove) abandoned and old run folders' },
+    changes: { script: 'changes.mjs', summary: 'What a branch or pull request (--pr N) changed, by kind, with the pages and saved tests it touches' },
+    record: { script: 'record.mjs', summary: 'Open the recorder, logged in, so the tester can show a flow; saves it as Playwright code' },
     rerun: { script: 'rerun.mjs', summary: "Run a feature's generated tests again and compare with its QA run (--repeat 3 to check stability)" },
     report: { script: 'report.mjs', summary: 'Check results.json and make report.html and bug write-ups (--check to only check)' },
     version: { script: 'version.mjs', summary: 'Print the qa-pilot, Playwright and playwright-cli versions' },

@@ -35,10 +35,15 @@ Then run `/qa-pilot:login` for each kind of user. A Chromium window opens on the
 | `/qa-pilot:login` | Save or refresh a login, or check which logins still work |
 | `/qa-pilot:test-feature` | Test a feature: agree the cases, run them in Chromium, collect evidence, save them as tests |
 | `/qa-pilot:rerun` | Rerun saved tests to check a fix or catch regressions, without exploring again |
+| `/qa-pilot:test-change` | Test what a branch or pull request changed, and rerun the saved tests it touches |
 
 ## Test a feature
 
 Run `/qa-pilot:test-feature`, or just say what to test, for example "test club search on the clubs page". Claude looks around the feature, proposes test cases and waits for your go-ahead. Then it runs each case in Chromium, recording a video, screenshots, console messages, failed requests and a trace of each. The browser is headless by default; ask to watch and it opens a visible window, where you can say "pause" at any time and do a step yourself. It asks before deleting, paying, sending or inviting anything.
+
+If you have the app's code, add its folder to `qa-pilot.yml` (`source.repo`). Claude then reads the routes, permission rules, validation messages and screens while planning, which finds the actions no button shows and the exact messages to expect. With the code, `/qa-pilot:test-change` tests a branch or pull request (`qa-pilot changes --pr 123` lists what it touched), and reruns the saved tests for the pages it changed. Everything is read-only.
+
+Rather show a flow than describe it? `qa-pilot record` opens Playwright's recorder, logged in. You click through once, and Claude builds the plan from your recording, adding the edge cases.
 
 If the role can't open the feature's page (a 401 or 403), or the saved login has expired, QA Pilot says so before testing starts, instead of reporting it as a bug. Each finished case is saved as it goes, so a run that stops half way can be picked up again (`qa-pilot run resume`).
 
@@ -74,7 +79,7 @@ Everything QA Pilot does happens on your computer, through Claude Code. It has n
 
 **What it connects to** while testing: only the app you test, at the environment URLs in your `qa-pilot.yml`, plus any `allowed_origins` you list there (such as a sign-in provider). The test browser blocks every other site for page navigation, and never opens the hosts in `forbidden_hosts`. Like any page, the app itself may load scripts or images from elsewhere.
 
-**What it runs** on your computer: Node scripts in `bin/` and `scripts/`, Playwright and `playwright-cli` (the bundled packages), the system `zip` command (for traces and shared reports) and, on macOS, `osascript` to bring the test browser's window to the front. Everything is readable source; nothing is compiled or minified.
+**What it runs** on your computer: Node scripts in `bin/` and `scripts/`, Playwright, its recorder and `playwright-cli` (the bundled packages), the system `zip` command (for traces and shared reports), `git` and `gh` to read a change in the app's code (read-only, only for `qa-pilot changes`) and, on macOS, `osascript` to bring the test browser's window to the front. Everything is readable source; nothing is compiled or minified.
 
 **What it stores:**
 - Saved logins (browser cookies and storage for each role you log in as), sample upload files and the like, in the plugin's data folder (`~/.claude/plugins/data/…`, or `~/.qa-pilot`). Session files are readable only by your user account. Claude Code removes the plugin's data folder when you uninstall the plugin; the `~/.qa-pilot` fallback, used only outside Claude Code, stays until you delete it.

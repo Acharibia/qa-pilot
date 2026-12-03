@@ -49,6 +49,12 @@ data:
   cleanup: ask              # ask | always | never: what to do with records a test created
   reset_command: null       # optional command that resets test data
 
+# Where the app's code is, if you have it. Claude reads it while planning (routes, permissions,
+# validation rules and messages), and `qa-pilot changes` uses it to test what a branch or PR changed.
+# source:
+#   repo: ../my-app          # relative to this file
+#   base_branch: main
+
 # Elements hidden in the test browser, such as a chat widget or a cookie banner that covers buttons.
 # Development overlays (Herd's badge) are hidden already; set hide_dev_overlays: false to keep them.
 hide_selectors: []
