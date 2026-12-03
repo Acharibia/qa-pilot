@@ -55,6 +55,12 @@ data:
 #   repo: ../my-app          # relative to this file
 #   base_branch: main
 
+# Moving the app's own clock, for rules the server checks (deadlines, expiry). Only if the app has a
+# way to fake its time on test environments; {time} becomes an ISO date-time. Runs in source.repo.
+# server_clock:
+#   set: php artisan qa:time "{time}"
+#   reset: php artisan qa:time --reset
+
 # Elements hidden in the test browser, such as a chat widget or a cookie banner that covers buttons.
 # Development overlays (Herd's badge) are hidden already; set hide_dev_overlays: false to keep them.
 hide_selectors: []

@@ -33,6 +33,7 @@ export const DEFAULT_IGNORED_REQUESTS = ['/_boost/', '/@vite', '/__vite', '/@id/
  *   hide_dev_overlays?: boolean,
  *   ignore_requests?: string[],
  *   source?: { repo?: string, base_branch?: string },
+ *   server_clock?: { set?: string, reset?: string, cwd?: string },
  * }} Profile
  */
 
@@ -173,6 +174,14 @@ export function validateProfile(profile) {
         }
         if (profile.source.base_branch !== undefined && typeof profile.source.base_branch !== 'string') {
             problems.push('source.base_branch must be a branch name, e.g. main');
+        }
+    }
+    if (profile.server_clock !== undefined && profile.server_clock !== null) {
+        const clock = profile.server_clock;
+        if (typeof clock !== 'object' || ['set', 'reset', 'cwd'].some((key) => clock[key] !== undefined && typeof clock[key] !== 'string')) {
+            problems.push('server_clock must have set and reset commands (text), and optionally cwd');
+        } else if (typeof clock.set === 'string' && !clock.set.includes('{time}')) {
+            problems.push('server_clock.set must contain {time}, where the date and time go');
         }
     }
     if (profile.hide_dev_overlays !== undefined && typeof profile.hide_dev_overlays !== 'boolean') {

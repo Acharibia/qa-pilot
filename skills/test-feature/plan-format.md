@@ -51,5 +51,5 @@ Rules:
 - Each scenario starts fresh from the seed (the start page, logged in). Never chain scenarios.
 - Scenario names are kebab-case and match their file name.
 - Steps are what a user does, not API calls. Each observable outcome is its own `- expect:` line, because each becomes an assertion.
-- **Kind** is one of: happy path, validation, boundary, permission, empty state, error state, navigation, persistence, search and filter, upload or download, formatting.
+- **Kind** is one of: happy path, validation, boundary, permission, empty state, error state, navigation, persistence, search and filter, upload or download, formatting, time, concurrency, resilience (network trouble).
 - **Covers** names the acceptance criteria, or "—" when the scenario is general good practice.

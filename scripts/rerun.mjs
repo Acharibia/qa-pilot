@@ -147,6 +147,7 @@ async function rerunFeature({ pluginRoot, profile, workspace, feature, flags, re
         QA_PILOT_BLOCKED_LOG: join(runDirectory, 'blocked.jsonl'),
         QA_PILOT_OUTPUT_DIR: join(runDirectory, 'test-results'),
         QA_PILOT_HIDE_SELECTORS: JSON.stringify(hiddenSelectorsFor(profile)),
+        QA_PILOT_SESSIONS: JSON.stringify(savedLoginsFor(profile, environmentName)),
     });
 
     if (!existsSync(jsonFile)) {
@@ -239,6 +240,22 @@ function runPlaywright(workspace, args, logFile, env) {
             resolvePromise(code ?? 1);
         });
     });
+}
+
+/**
+ * The saved login of every role on this environment, for tests where a second person acts
+ * (the asRole fixture). Only paths are passed; the tests load them, nothing prints them.
+ *
+ * @param {import('./lib/profile.mjs').Profile} profile
+ * @param {string} environmentName
+ * @returns {Record<string, string>}
+ */
+function savedLoginsFor(profile, environmentName) {
+    return Object.fromEntries(
+        Object.keys(profile.roles ?? {})
+            .map((role) => [role, sessionPath(profile.app, environmentName, role)])
+            .filter(([, path]) => existsSync(path)),
+    );
 }
 
 /**

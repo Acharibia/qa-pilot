@@ -16,7 +16,7 @@ QA Pilot commands work from the app's folder (where `qa-pilot.yml` is) or any fo
 
 - Only the environments in the profile are tested; never production. The browser blocks other sites itself; don't try to get around it.
 - Never type, ask for, read or print passwords, tokens or saved sessions. The browser is already logged in.
-- Act like a user: click, type, select. `eval` is for reading the page only, never for changing app data, and `run-code` and `route` are not used to change what the app does unless the tester asked for a simulated failure.
+- Act like a user: click, type, select. `eval` is for reading the page only, never for changing app data, and `run-code` and `route` are not used to change what the app does. Moving the clock and simulating network trouble (`qa-pilot clock`, `qa-pilot network`) are only for scenarios the tester approved in the plan.
 - Before anything that deletes, pays, sends a message, invites someone, changes many records or can't be undone, stop and ask the tester, unless the profile's `allow_without_asking` covers that kind of action and the record was created by this test. A step the tester approved in the plan counts as asked, for records this run created.
 - Keep token use low: prefer `find "<text>"` and `snapshot <ref>` or `snapshot --depth=4` over full-page snapshots.
 
@@ -39,6 +39,22 @@ QA Pilot commands work from the app's folder (where `qa-pilot.yml` is) or any fo
   `run-code "async page => { const box = await page.getByRole('option', { name: 'Hudson' }).boundingBox(); return page.evaluate(({ x, y }) => { const top = document.elementFromPoint(x, y); return { top: top?.outerHTML.slice(0, 120), bodyPointerEvents: getComputedStyle(document.body).pointerEvents }; }, { x: box.x + 20, y: box.y + box.height / 2 }); }"`
   Then click there with the real mouse: `mousemove <x> <y>`, `mousedown`, `mouseup`, and check the result. If a real click doesn't work either, it's an **app bug**: users can't click it (for example a list rendered outside a modal dialog that blocks pointer events). If it's a development overlay, hide it (see above). Try the keyboard too (arrow keys and Enter), and record whether that works, because it's the workaround.
 - **401 or 403 on a page of the feature** means the role may not open it. Don't test around it: stop and tell the tester. It's an **environment** problem (a missing permission or role, data not set up) unless the role clearly should be refused.
+
+### Time, two people at once, and network trouble
+
+- **Deadlines and expiry**, such as "an appeal within 7 days" or "an invite expires after 48 hours". Move time instead of waiting: `qa-pilot clock set 2027-01-31T23:59`, then `qa-pilot clock forward 2m` to cross midnight, or `forward 8d` to pass a deadline. Add `--frozen` to stop time where you set it.
+  - This moves the **browser's** clock only. It affects what the page's own scripts work out (date pickers, countdowns, "today"), not what the server checks.
+  - For a rule the server enforces, add `--server`. That runs the profile's `server_clock` commands, and only works if the app offers a way to fake its time on test environments. Ask the tester before using it, and put it back with `qa-pilot clock reset --server` when the scenario ends.
+  - If the app has no such way, test what you can (the page's handling, the dates shown and sent), and list the rule under "not covered", saying why.
+- **Two people at once**: two editors on one record, an approval racing a change, a delete while someone else is saving. `qa-pilot run add-browser [--role <role>]` opens a second browser on the same run, as another role or the same one. Drive each with its own `-s=<session>`. Do the steps in the order that makes the clash: both open the record, the first saves, then the second saves.
+  - Expect the app to stop the second save or tell its user the record changed, never to lose the first save without a word.
+  - The next `qa-pilot run reset` closes the extra browser.
+- **Network trouble**, to check the app copes:
+  - `qa-pilot network offline` in the middle of a save, then `online`;
+  - `qa-pilot network fail "**/api/cases*" --status 500` for one failing request;
+  - `qa-pilot network slow` for a slow connection, or `slow "<pattern>" --ms 5000` for one slow request, which is useful for double-submit checks.
+
+  Expect a clear message, what was typed kept, nothing saved twice, and a working retry. `qa-pilot network reset` undoes it, and so does the next `run reset`.
 
 ### Uploads
 
@@ -97,6 +113,9 @@ Cover, where they apply:
 - empty, error and loading states, each with a clear message, **including the form after a refused save**: the fields and what was typed stay, and each problem is named;
 - double submit, browser back and refresh in the middle of the flow;
 - choosing from every kind of list on the screen **with the mouse**, not only the keyboard;
+- **time rules** (deadlines, expiry, "after N days", month and year ends) by moving the clock;
+- **two people at once** on the same record, when people share records;
+- **network trouble** during a save: offline, a failing request, a slow one;
 - search: a different case (`accra`, `ACCRA`), part of a word, extra spaces, no matches. Also filter, sort and pagination, including that nothing repeats or goes missing between pages;
 - uploads and downloads (see "Uploads" above): each accepted type, a refused type, a file named with the wrong extension, an empty file and one over the size limit;
 - formatting of dates, times, money and long text (including one long unbroken word).

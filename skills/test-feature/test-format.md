@@ -40,6 +40,33 @@ test.describe('Searching clubs', () => {
 - Choose things the way a user does. If only the keyboard works (a bug), the bug's test uses the mouse, and other tests that need that step use the keyboard, with a comment pointing to the bug's test.
 - Upload files with `setInputFiles` on the upload's file input, using the sample files copied next to the tests: copy the ones the tests need from `qa-pilot fixtures` into `qa/tests/<feature>/files/` and use `join(__dirname, 'files', 'sample.pdf')`.
 
+## Time, two people and network trouble
+
+- **Time:** set the browser's clock before the page loads the feature, then move it:
+  ```ts
+  await page.clock.install({ time: new Date('2027-01-31T23:58:00') });
+  await page.reload();
+  // …
+  await page.clock.fastForward('02:00'); // two minutes later: past midnight
+  ```
+  A rule the server checks can't be tested this way. Keep it out of the saved tests unless the app's own test-time hook can be called from the test, and say so in the test's comment.
+- **Two people:** `asRole` opens another browser logged in as a role (the same role too), using its saved login. Both pages stay open until the test ends.
+  ```ts
+  test('second-save-is-told-the-case-changed', async ({ page, asRole }) => {
+      const other = await asRole('owner', '/app/accra-amateur-fa/discipline/cases/12');
+      // 1. Both open the case; the first saves a new summary
+      // 2. The second saves without reloading
+      await expect(other.getByRole('alert')).toHaveText(/changed since you opened it/);
+  });
+  ```
+- **Network trouble:**
+  ```ts
+  await page.context().setOffline(true);           // offline
+  await page.route('**/api/cases*', (route) => route.fulfill({ status: 500, body: '{}' }));   // one request fails
+  await page.route('**/cases', async (route) => { await new Promise((done) => setTimeout(done, 3000)); await route.fallback(); }); // slow
+  ```
+  Use `page.route`, not `page.context().route`, so the test never replaces the guard that keeps it inside the app.
+
 ## Shared steps
 
 When several tests need the same set-up, such as creating the record they work on, put it in a helper file in the feature's folder (for example `qa/tests/<feature>/helpers.ts`, not ending in `.spec.ts`) and import it. Each test still creates its own data, with a unique name, and never depends on another test having run first. Keep assertions that a scenario promises in the test itself, not in a helper, so the scenario can be read in one file.
