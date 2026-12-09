@@ -69,6 +69,8 @@ export function buildSummary({ workspace, environment, maxAgeDays, now }) {
     const featureNames = existsSync(testsFolder)
         ? readdirSync(testsFolder, { withFileTypes: true })
               .filter((entry) => entry.isDirectory() && existsSync(join(testsFolder, entry.name, 'qa-pilot.json')))
+              // A run that stopped before any test was written leaves a folder with settings only.
+              .filter((entry) => readdirSync(join(testsFolder, entry.name)).some((file) => file.endsWith('.spec.ts')))
               .map((entry) => entry.name)
         : [];
 
@@ -100,6 +102,7 @@ export function buildSummary({ workspace, environment, maxAgeDays, now }) {
             broken,
             knownBugs: by('known-bug'),
             looksFixed: by('known-bug-now-passes'),
+            passing: by('passed'),
             flaky: by('flaky'),
             openBugs: (qaRun?.scenarios ?? [])
                 .filter((scenario) => scenario.status === 'failed' && scenario.classification === 'app-bug' && !scenario.duplicateOf)
@@ -110,9 +113,12 @@ export function buildSummary({ workspace, environment, maxAgeDays, now }) {
     });
 
     const any = (status) => features.some((feature) => feature.status === status);
-    // A blocker found in a QA run blocks the release until its test says it is fixed.
+    // A blocker found in a QA run blocks the release until its test passes: as known-bug-now-passes, or as an
+    // ordinary passing test once the fix was confirmed and test.fail removed.
     const blockers = features.flatMap((feature) =>
-        feature.openBugs.filter((bug) => bug.severity === 'blocker' && !feature.looksFixed.includes(bug.title)).map((bug) => `${feature.name} ${bug.id}: ${bug.summary}`),
+        feature.openBugs
+            .filter((bug) => bug.severity === 'blocker' && !feature.looksFixed.includes(bug.title) && !feature.passing.includes(bug.title))
+            .map((bug) => `${feature.name} ${bug.id}: ${bug.summary}`),
     );
     let verdict = 'ready';
     let reason = 'Every feature\'s saved tests pass on a recent rerun.';

@@ -139,6 +139,7 @@ describe('release summary', () => {
         const workspace = mkdtempSync(join(tmpdir(), 'qa-pilot-release-'));
         mkdirSync(join(workspace, 'tests', 'cases'), { recursive: true });
         writeFileSync(join(workspace, 'tests', 'cases', 'qa-pilot.json'), JSON.stringify({ feature: 'Cases', environment: 'local', lastRun: '20261201-1000-cases' }));
+        writeFileSync(join(workspace, 'tests', 'cases', 'opens.spec.ts'), '');
         mkdirSync(join(workspace, 'runs', '20261201-1000-cases'), { recursive: true });
         writeFileSync(
             join(workspace, 'runs', '20261201-1000-cases', 'results.json'),
@@ -161,6 +162,7 @@ describe('release summary', () => {
         assert.deepEqual(blocked.features[0].notCovered, ['Hearings']);
 
         assert.equal(verdict({ outcomes: { 'add-a-pdf-as-evidence': 'known-bug-now-passes' }, severity: 'blocker' }).verdict, 'ready');
+        assert.equal(verdict({ outcomes: { 'add-a-pdf-as-evidence': 'passed' }, severity: 'blocker' }).verdict, 'ready', 'a confirmed fix: the bug test is an ordinary test now');
     });
 
     it('tells failing tests, known bugs and out-of-date reruns apart', () => {
@@ -168,5 +170,14 @@ describe('release summary', () => {
         assert.equal(verdict({ outcomes: { opens: 'passed', 'add-a-pdf-as-evidence': 'known-bug' } }).verdict, 'ready with known issues');
         assert.equal(verdict({ outcomes: { opens: 'passed' }, ageDays: 10 }).verdict, 'not checked');
         assert.equal(verdict({ outcomes: { opens: 'passed' }, partial: true }).features[0].status, 'not-rerun', 'a partial rerun does not count');
+
+        const workspace = workspaceWith({ outcomes: { opens: 'passed' } });
+        mkdirSync(join(workspace, 'tests', 'abandoned'), { recursive: true });
+        writeFileSync(join(workspace, 'tests', 'abandoned', 'qa-pilot.json'), JSON.stringify({ feature: 'Abandoned' }));
+        assert.deepEqual(
+            buildSummary({ workspace, environment: 'local', maxAgeDays: 7, now }).features.map((feature) => feature.feature),
+            ['cases'],
+            'a feature folder without tests is left out',
+        );
     });
 });
