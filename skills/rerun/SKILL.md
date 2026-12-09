@@ -21,6 +21,20 @@ Always run QA Pilot commands with the plugin's data folder:
 
    Point them to Playwright's report for failures, with screenshots, video and trace: `npx playwright show-report <runDirectory>/playwright-report`, run from `qa/`.
 
+## Comparing environments
+
+To see whether a build behaves the same somewhere else (before moving a release from staging to UAT, say), run `qa-pilot rerun <feature> --compare-env <other>`. Each feature then has a `comparison` listing only the tests whose outcome differs between the two, with both outcomes. Both environments need saved logins for the role. A difference is either the build (one has a fix the other lacks) or the environment (data, settings, a service down). Say which, if you can tell.
+
+## Before a release
+
+`qa-pilot release` puts every feature's latest full rerun on one page (`qa/release/summary-<time>.html`, with a `.md` to paste) and gives a verdict:
+- **not ready:** saved tests fail, or a blocker from a QA run is still open;
+- **not checked:** some features weren't rerun recently;
+- **ready with known issues;**
+- **ready.**
+
+Rerun the features first (`qa-pilot rerun`), then make the summary and give the tester the verdict, the reason, and the path. Offer to open it.
+
 ## When a test fails
 
 Find out why before changing anything:

@@ -112,6 +112,7 @@ Values:
 - `duplicateOf`: for a failure whose cause an earlier scenario already reported, that scenario's id (for example `"1.1"`); its `failure.summary` says where else it shows. Leave it out or `null` otherwise.
 - `blockedReason`: why a blocked scenario couldn't finish; `null` otherwise.
 - `failure.alsoAffects`: when the cause sits in something shared (a component, widget, layout or rule), where else it probably shows, as a short guess; `null` or left out otherwise.
+- `failure.relatedTickets`: existing tickets that may describe the same bug (from `qa-pilot similar-bugs` or a tracker connector), as `{ "title", "url", "state" }`; leave it out when there are none.
 - `steps[].status`: `passed`, `failed`, `skipped` or `not-reached` (an earlier step failed, so this one never ran; its `screenshot` is `null`).
 - `failure.evidence.network` and `.console`: copy the entries `qa-pilot evidence finish` printed (`failedRequests`, `consoleErrors`) for the requests and errors that show this failure.
 - `summary` counts must match the scenarios' statuses.

@@ -70,6 +70,10 @@ privacy:
 #    - .member-name
 #    - "[data-private]"
 
+# Where bugs are tracked, so QA Pilot can look for an existing ticket before writing one up.
+# tracker:
+#   github: owner/name       # needs the gh command; Jira and Linear are searched through connectors
+
 # Elements hidden in the test browser, such as a chat widget or a cookie banner that covers buttons.
 # Development overlays (Herd's badge) are hidden already; set hide_dev_overlays: false to keep them.
 hide_selectors: []

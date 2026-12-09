@@ -66,7 +66,8 @@ export async function run({ pluginRoot, args }) {
         for (const scenario of writeUps) {
             const prefix = scenario.classification === 'spec-unclear' ? 'question' : 'bug';
             const file = join(bugsFolder, `${prefix}-${scenario.id}-${slugify(scenario.failure.summary)}.md`);
-            writeFileSync(file, bugMarkdown(results, scenario));
+            const clip = `evidence/${scenario.id}-clip.gif`;
+            writeFileSync(file, bugMarkdown(results, scenario, { clip: existsSync(join(runDirectory, clip)) ? clip : null }));
             bugs.push(displayPath(file));
         }
     }

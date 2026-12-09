@@ -26,6 +26,7 @@ import { ensureWorkspace, playwrightEnvironment, readActiveRun, runStamp } from 
  *   --repeat 3 runs each test three times, to check a new test is stable.
  *   --test runs one test by its name; --trace keeps a trace of every test, not only failures.
  *   A single test (--test) may run while a QA run is open, to check a test being written.
+ *   --compare-env <name> runs the same tests on a second environment and lists where the outcomes differ.
  *
  * @param {{ pluginRoot: string, args: string[] }} context
  * @returns {Promise<number>}
@@ -69,7 +70,14 @@ export async function run({ pluginRoot, args }) {
     const repeat = Number(flags.repeat) > 1 ? Math.floor(Number(flags.repeat)) : 1;
     const results = [];
     for (const feature of features) {
-        results.push(await rerunFeature({ pluginRoot, profile, workspace, feature, flags, repeat }));
+        const result = await rerunFeature({ pluginRoot, profile, workspace, feature, flags, repeat });
+        if (typeof flags['compare-env'] === 'string' && result.tests) {
+            const other = await rerunFeature({ pluginRoot, profile, workspace, feature, flags: { ...flags, env: flags['compare-env'] }, repeat });
+            result.comparison = other.tests
+                ? compareEnvironments(result, other)
+                : { environment: flags['compare-env'], error: other.error ?? 'The tests did not run there.' };
+        }
+        results.push(result);
     }
 
     const ok = results.every((result) => result.ok);
@@ -118,7 +126,11 @@ async function rerunFeature({ pluginRoot, profile, workspace, feature, flags, re
         throw error;
     }
 
-    const runDirectory = join(workspace, 'runs', `${runStamp(new Date())}-rerun-${feature}`);
+    const base = join(workspace, 'runs', `${runStamp(new Date())}-rerun-${feature}`);
+    let runDirectory = environmentName === settings.environment ? base : `${base}-on-${environmentName}`;
+    for (let copy = 2; existsSync(runDirectory); copy++) {
+        runDirectory = `${base}-${copy}`;
+    }
     mkdirSync(runDirectory, { recursive: true });
     const jsonFile = join(runDirectory, 'playwright-results.json');
     const args = ['test', `tests/${feature}/`, '--reporter=list,json,html'];
@@ -182,6 +194,7 @@ async function rerunFeature({ pluginRoot, profile, workspace, feature, flags, re
     const summary = {
         ok: !withHistory.some((test) => ['failing', 'flaky', 'known-bug-elsewhere'].includes(test.outcome)),
         feature,
+        ...(typeof flags.test === 'string' || typeof flags.grep === 'string' ? { partial: true } : {}),
         ...(settings.createsData ? { createsData: settings.createsData } : {}),
         environment: environmentName,
         repeat,
@@ -242,6 +255,30 @@ function runPlaywright(workspace, args, logFile, env) {
             resolvePromise(code ?? 1);
         });
     });
+}
+
+/**
+ * Where the same tests came out differently on two environments.
+ *
+ * @param {{ environment: string, tests: { title: string, outcome: string }[], runDirectory: string }} first
+ * @param {{ environment: string, tests: { title: string, outcome: string }[], runDirectory: string }} second
+ * @returns {{ environment: string, differences: { title: string, outcomes: Record<string, string> }[], same: number, runDirectory: string }}
+ */
+export function compareEnvironments(first, second) {
+    const there = new Map(second.tests.map((test) => [test.title, test.outcome]));
+    const titles = [...new Set([...first.tests.map((test) => test.title), ...there.keys()])];
+    const differences = [];
+    let same = 0;
+    for (const title of titles) {
+        const here = first.tests.find((test) => test.title === title)?.outcome ?? 'missing';
+        const away = there.get(title) ?? 'missing';
+        if (here === away) {
+            same += 1;
+        } else {
+            differences.push({ title, outcomes: { [first.environment]: here, [second.environment]: away } });
+        }
+    }
+    return { environment: second.environment, differences, same, runDirectory: second.runDirectory };
 }
 
 /**

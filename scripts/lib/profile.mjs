@@ -35,6 +35,7 @@ export const DEFAULT_IGNORED_REQUESTS = ['/_boost/', '/@vite', '/__vite', '/@id/
  *   source?: { repo?: string, base_branch?: string },
  *   server_clock?: { set?: string, reset?: string, cwd?: string },
  *   privacy?: { hide_personal_data?: boolean, selectors?: string[] },
+ *   tracker?: { github?: string },
  * }} Profile
  */
 
@@ -192,6 +193,9 @@ export function validateProfile(profile) {
         } else if (privacy.selectors !== undefined && (!Array.isArray(privacy.selectors) || privacy.selectors.some((item) => typeof item !== 'string'))) {
             problems.push('privacy.selectors must be a list of CSS selectors');
         }
+    }
+    if (profile.tracker?.github !== undefined && !/^[\w.-]+\/[\w.-]+$/.test(String(profile.tracker.github))) {
+        problems.push('tracker.github must be a repository such as owner/name');
     }
     if (profile.hide_dev_overlays !== undefined && typeof profile.hide_dev_overlays !== 'boolean') {
         problems.push('hide_dev_overlays must be true or false');

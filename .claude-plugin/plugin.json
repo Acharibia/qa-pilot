@@ -1,7 +1,7 @@
 {
   "name": "qa-pilot",
   "displayName": "QA Pilot",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "description": "Test a feature of a web app in Chromium from Claude Code: Claude plans the cases, clicks through them, and hands back a report for engineers plus a rerunnable Playwright test.",
   "author": {
     "name": "Marshall Achabs"

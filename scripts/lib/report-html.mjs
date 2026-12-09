@@ -46,7 +46,7 @@ export function renderReport({ results, runDirectory }) {
       attention.length > 0
           ? `<section aria-labelledby="attention-heading">
     <h2 id="attention-heading">Needs attention</h2>
-    ${attention.map((scenario) => attentionCard(results, scenario, media)).join('')}
+    ${attention.map((scenario) => attentionCard(results, scenario, media, runDirectory)).join('')}
   </section>`
           : `<section class="all-clear"><h2>Nothing failed</h2><p>Every scenario that ran passed.</p></section>`
   }
@@ -138,9 +138,10 @@ ${body}
  * @param {any} results
  * @param {any} scenario
  * @param {ReturnType<typeof createMedia>} media
+ * @param {string} runDirectory
  * @returns {string}
  */
-function attentionCard(results, scenario, media) {
+function attentionCard(results, scenario, media, runDirectory) {
     const failure = scenario.failure;
     const chips = [
         statusPill(scenario.status),
@@ -172,7 +173,7 @@ function attentionCard(results, scenario, media) {
     }
 
     const screenshots = failureScreenshots(scenario);
-    const markdown = bugMarkdown(results, scenario);
+    const markdown = bugMarkdown(results, scenario, { clip: existsSync(join(runDirectory, 'evidence', `${scenario.id}-clip.gif`)) ? `evidence/${scenario.id}-clip.gif` : null });
     return `<article class="card" id="scenario-${escape(scenario.id)}">
   <header>
     <p class="scenario-id">${escape(scenario.id)} · ${escape(humanize(scenario.title))}</p>
@@ -199,8 +200,16 @@ function attentionCard(results, scenario, media) {
   ${failure.evidence.console.length > 0 ? `<h4>Console</h4><pre class="console">${failure.evidence.console.map(escape).join('\n')}</pre>` : ''}
   ${failure.suspectedCause ? `<aside class="guess"><h4>Suspected cause <span class="muted">(a guess)</span></h4><p>${escape(failure.suspectedCause)}</p></aside>` : ''}
   ${failure.alsoAffects ? `<aside class="wider"><h4>May also affect</h4><p>${escape(failure.alsoAffects)}</p></aside>` : ''}
+  ${
+      failure.relatedTickets?.length
+          ? `<aside class="wider"><h4>Possibly reported already</h4><ul class="plain">${failure.relatedTickets
+                .map((ticket) => `<li><a href="${escape(ticket.url)}">${escape(ticket.title)}</a>${ticket.state ? ` <span class="muted">(${escape(ticket.state)})</span>` : ''}</li>`)
+                .join('')}</ul></aside>`
+          : ''
+  }
   <div class="actions">
     ${scenario.video ? media.video(scenario.video, true) : ''}
+    ${existsSync(join(runDirectory, 'evidence', `${scenario.id}-clip.gif`)) ? `<p class="trace">Clip for a ticket: <a href="evidence/${escape(scenario.id)}-clip.gif"><code>evidence/${escape(scenario.id)}-clip.gif</code></a></p>` : ''}
     ${scenario.trace ? `<p class="trace">Trace: <a href="${escape(scenario.trace)}"><code>${escape(scenario.trace)}</code></a>, open with <code>npx playwright show-trace ${escape(scenario.trace)}</code></p>` : ''}
     <button type="button" class="copy" data-copy="bug-${escape(scenario.id)}">Copy bug report</button>
     <textarea hidden id="bug-${escape(scenario.id)}">${escape(markdown)}</textarea>
@@ -435,7 +444,7 @@ export function escape(value) {
         .replaceAll("'", '&#39;');
 }
 
-const STYLES = `
+export const STYLES = `
 :root {
   color-scheme: light dark;
   --bg: #f6f6f3; --surface: #ffffff; --text: #1c1c1a; --muted: #6a6a64; --border: #e3e2dd; --code: #f1f0ec;

@@ -4,7 +4,7 @@ A Claude Code plugin for QA testers. Give it a URL and a feature, answer a few q
 
 > **Works in Claude Code only** (terminal, desktop app or VS Code). It drives a browser on your own computer, so it can't run in Claude on the web or in Cowork.
 
-> Status: early development (v0.6). Setup, app profiles, logins, feature test runs that can be resumed, reports, and rerunnable Playwright tests work.
+> Status: early development (v0.7). Setup, app profiles, logins, feature test runs that can be resumed, reports, and rerunnable Playwright tests work.
 
 ## Requirements
 
@@ -56,6 +56,12 @@ Other checks come built in:
 - **Speed:** every page load is timed, and `qa-pilot speed` lists slow pages and pages slower than the feature's last run. The report shows them.
 - **Privacy:** set `privacy.hide_personal_data` in `qa-pilot.yml` to cover email addresses, phone numbers and chosen elements in screenshots and videos.
 
+For the people who pick up the bugs:
+- **Clips:** `qa-pilot clip <scenario>` makes an animated GIF of a bug's steps with captions, ready for a ticket or a chat.
+- **Existing tickets:** `qa-pilot similar-bugs` looks in your GitHub issues for a ticket that may already describe the bug (add `tracker.github` to `qa-pilot.yml`). Jira and Linear are searched through your connectors.
+- **Two environments:** `qa-pilot rerun <feature> --compare-env uat` runs the saved tests on two environments and shows only where they differ.
+- **Before a release:** `qa-pilot release` gathers every feature's latest rerun into one page: what's broken, which known bugs remain, which look fixed, what was never tested, and a verdict.
+
 Rather show a flow than describe it? `qa-pilot record` opens Playwright's recorder, logged in. You click through once, and Claude builds the plan from your recording, adding the edge cases.
 
 If the role can't open the feature's page (a 401 or 403), or the saved login has expired, QA Pilot says so before testing starts, instead of reporting it as a bug. Each finished case is saved as it goes, so a run that stops half way can be picked up again (`qa-pilot run resume`).
@@ -87,12 +93,12 @@ QA Pilot only opens your app's own environments (plus any `allowed_origins` you 
 Everything QA Pilot does happens on your computer, through Claude Code. It has no server of its own, collects no analytics and sends nothing to its author.
 
 **What it downloads**, once, during `/qa-pilot:setup` (`qa-pilot doctor --fix`) or when Claude Code installs the plugin:
-- the Node packages listed in `package.json` and pinned in `package-lock.json` (`@playwright/test`, `@playwright/cli`, `yaml`, `ajv`, and Mozilla's `pdfjs-dist` for reading PDFs), with `npm install` from the npm registry;
+- the Node packages listed in `package.json` and pinned in `package-lock.json` (`@playwright/test`, `@playwright/cli`, `yaml`, `ajv`, Mozilla's `pdfjs-dist` for reading PDFs, and `gifenc` for bug clips), with `npm install` from the npm registry;
 - Chromium for Playwright (about 300 MB), with `playwright install chromium` from Playwright's download servers, into Playwright's usual browser folder (for example `~/Library/Caches/ms-playwright` on macOS).
 
 **What it connects to** while testing: only the app you test, at the environment URLs in your `qa-pilot.yml`, plus any `allowed_origins` you list there (such as a sign-in provider). The test browser blocks every other site for page navigation, and never opens the hosts in `forbidden_hosts`. Like any page, the app itself may load scripts or images from elsewhere.
 
-**What it runs** on your computer: Node scripts in `bin/` and `scripts/`, Playwright, its recorder and `playwright-cli` (the bundled packages), the system `zip` and `unzip` commands (for traces, shared reports and reading Office files), `git` and `gh` to read a change in the app's code (read-only, only for `qa-pilot changes`) on macOS, `osascript` to bring the test browser's window to the front, and the `server_clock` commands you put in `qa-pilot.yml` (only with `qa-pilot clock … --server`, which Claude asks you about first). Everything is readable source; nothing is compiled or minified.
+**What it runs** on your computer: Node scripts in `bin/` and `scripts/`, Playwright, its recorder and `playwright-cli` (the bundled packages), the system `zip` and `unzip` commands (for traces, shared reports and reading Office files), `git` and `gh` to read a change in the app's code and to search GitHub issues for similar bugs (read-only, only for `qa-pilot changes` and `qa-pilot similar-bugs`) on macOS, `osascript` to bring the test browser's window to the front, and the `server_clock` commands you put in `qa-pilot.yml` (only with `qa-pilot clock … --server`, which Claude asks you about first). Everything is readable source; nothing is compiled or minified.
 
 **What it stores:**
 - Saved logins (browser cookies and storage for each role you log in as), sample upload files and the like, in the plugin's data folder (`~/.claude/plugins/data/…`, or `~/.qa-pilot`). Session files are readable only by your user account. Claude Code removes the plugin's data folder when you uninstall the plugin; the `~/.qa-pilot` fallback, used only outside Claude Code, stays until you delete it.

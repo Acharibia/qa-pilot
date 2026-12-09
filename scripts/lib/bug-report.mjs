@@ -30,9 +30,10 @@ export function classificationLabel(classification) {
  *
  * @param {any} results
  * @param {any} scenario
+ * @param {{ clip?: string | null }} [options] the scenario's clip, when one was made
  * @returns {string}
  */
-export function bugMarkdown(results, scenario) {
+export function bugMarkdown(results, scenario, options = {}) {
     const { run } = results;
     const failure = scenario.failure;
     const isQuestion = scenario.classification === 'spec-unclear';
@@ -64,6 +65,7 @@ export function bugMarkdown(results, scenario) {
         '',
         ...failureScreenshots(scenario).map((path) => `- Screenshot: \`${path}\``),
         ...(scenario.video ? [`- Video: \`${scenario.video}\``] : []),
+        ...(options.clip ? [`- Clip (GIF): \`${options.clip}\``] : []),
         ...(scenario.trace ? [`- Trace: \`${scenario.trace}\` (open with \`npx playwright show-trace ${scenario.trace}\`)`] : []),
         ...failure.evidence.network.map(
             (entry) =>
@@ -79,6 +81,9 @@ export function bugMarkdown(results, scenario) {
     }
     if (failure.alsoAffects) {
         lines.push('## May also affect', '', failure.alsoAffects, '');
+    }
+    if (failure.relatedTickets?.length) {
+        lines.push('## Possibly reported already', '', ...failure.relatedTickets.map((ticket) => `- [${ticket.title}](${ticket.url})${ticket.state ? ` (${ticket.state})` : ''}`), '');
     }
     lines.push('_Paths are relative to the QA Pilot run folder._', '');
     return lines.join('\n');

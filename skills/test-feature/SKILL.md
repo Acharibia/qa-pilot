@@ -152,7 +152,9 @@ For every approved scenario, in order:
 7. **One cause, one bug.** When a later scenario fails for a cause an earlier one already reported (the same wrong formatting, say, on another page), mark it failed with `duplicateOf` set to the first scenario's id. Add only what's new, such as where else it shows, rather than a second full write-up.
 8. **Say what else a bug may break.** When the cause is in something shared (a component, a list or upload widget, a layout, a rule used elsewhere), put where else it probably shows in `failure.alsoAffects`, such as "every dialog that uses the same searchable list". Keep it a short, honest guess.
 9. For an **app bug**, check it reproduces: `qa-pilot run reset` and repeat the steps up to twice more. Record it as, for example, "3 of 3" or "flaky, 1 of 3". Write the shortest steps that show it.
+   - **Look for an existing ticket.** If the profile has `tracker.github`, run `qa-pilot similar-bugs "<bug summary>"`. If the tester has a Jira, Linear or other tracker connector, search it the same way, by the bug's distinctive words. Put real matches in `failure.relatedTickets` and tell the tester. A match on the same bug means adding this evidence to that ticket instead of filing a new one; a closed match may mean the bug came back.
 10. **Save the scenario now**: write `<run folder>/scenarios/<id>.json` with its full record (see [results-format.md](results-format.md)). If the run is interrupted, every saved scenario is kept.
+11. For an **app bug**, make a clip for the ticket once the scenario file is saved: `qa-pilot clip <id>` writes `evidence/<id>-clip.gif`. It shows a title card, then each step's screenshot with what was done and seen, with the failing step in red. The report and the write-up link to it.
 
 ### More than one role
 
