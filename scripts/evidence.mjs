@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { parseArgs } from './lib/args.mjs';
 import { excerpt, isIgnoredRequest, parseDuration, parseRequestList, redact, SLOW_REQUEST_MS } from './lib/network.mjs';
+import { rate } from './lib/speed.mjs';
 import { findProfileFile, ignoredRequestsFor, loadProfile } from './lib/profile.mjs';
 import { readActiveRun, WORKSPACE_FOLDER } from './lib/workspace.mjs';
 
@@ -18,7 +19,8 @@ const MAX_TIMED_REQUESTS = 80;
  *       start the scenario's video, with actions shown and a chapter named after it
  *   qa-pilot evidence finish <id>
  *       save its console messages, its failed and slow requests (development tooling left
- *       out, secrets and personal data redacted), its trace, and stop the video
+ *       out, secrets and personal data redacted), how fast each page loaded, its trace, and
+ *       stop the video
  *   qa-pilot evidence trace <id>
  *       only save the trace, as evidence/<id>-trace.zip
  *   qa-pilot evidence upload-check --path <url path> --file <file> [--field file] [--extra '{"name":"value"}']
@@ -132,6 +134,19 @@ function finishScenario({ cli, runRecord, scenarioId, ignored }) {
     lines.push(...slowRequests.map(describeRequest));
     writeFileSync(join(evidence, `${scenarioId}-network.txt`), `${lines.join('\n')}\n`);
 
+    const speedOutput = resultOf(cli('run-code', 'async page => page.evaluate(() => (window.__qaPilotSpeedAll ? window.__qaPilotSpeedAll() : []))'));
+    let pageLoads = [];
+    try {
+        pageLoads = JSON.parse(speedOutput);
+    } catch {
+        // The page had no speed figures (it may have been closed).
+    }
+    writeFileSync(join(evidence, `${scenarioId}-speed.json`), `${JSON.stringify(pageLoads, null, 2)}\n`);
+    const slowPages = pageLoads
+        .map((load) => ({ path: load.path, ...rate(load) }))
+        .filter((load) => load.rating !== 'good')
+        .map(({ path, rating, because }) => ({ path: redact(path), rating, because }));
+
     const trace = saveTrace(runRecord, scenarioId);
     const stopped = cli('video-stop');
     const video = `evidence/${scenarioId}.webm`;
@@ -143,6 +158,9 @@ function finishScenario({ cli, runRecord, scenarioId, ignored }) {
         network: `evidence/${scenarioId}-network.txt`,
         failedRequests,
         slowRequests,
+        speed: `evidence/${scenarioId}-speed.json`,
+        pagesMeasured: pageLoads.length,
+        slowPages,
         trace: trace.ok ? trace.trace : null,
         video: existsSync(join(runRecord.runDirectory, video)) ? video : null,
         ...(trace.ok ? {} : { traceError: trace.error }),

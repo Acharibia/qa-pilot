@@ -34,6 +34,7 @@ export const DEFAULT_IGNORED_REQUESTS = ['/_boost/', '/@vite', '/__vite', '/@id/
  *   ignore_requests?: string[],
  *   source?: { repo?: string, base_branch?: string },
  *   server_clock?: { set?: string, reset?: string, cwd?: string },
+ *   privacy?: { hide_personal_data?: boolean, selectors?: string[] },
  * }} Profile
  */
 
@@ -184,6 +185,14 @@ export function validateProfile(profile) {
             problems.push('server_clock.set must contain {time}, where the date and time go');
         }
     }
+    if (profile.privacy !== undefined && profile.privacy !== null) {
+        const privacy = profile.privacy;
+        if (typeof privacy !== 'object' || (privacy.hide_personal_data !== undefined && typeof privacy.hide_personal_data !== 'boolean')) {
+            problems.push('privacy.hide_personal_data must be true or false');
+        } else if (privacy.selectors !== undefined && (!Array.isArray(privacy.selectors) || privacy.selectors.some((item) => typeof item !== 'string'))) {
+            problems.push('privacy.selectors must be a list of CSS selectors');
+        }
+    }
     if (profile.hide_dev_overlays !== undefined && typeof profile.hide_dev_overlays !== 'boolean') {
         problems.push('hide_dev_overlays must be true or false');
     }
@@ -263,6 +272,16 @@ export function allowedOriginsFor(profile, environment) {
 export function hiddenSelectorsFor(profile) {
     const overlays = profile.hide_dev_overlays === false ? [] : DEFAULT_HIDDEN_OVERLAYS;
     return [...new Set([...overlays, ...(profile.hide_selectors ?? [])])];
+}
+
+/**
+ * What the test browser hides for privacy, or null when it shows everything.
+ *
+ * @param {Profile} profile
+ * @returns {{ selectors: string[] } | null}
+ */
+export function privacyFor(profile) {
+    return profile.privacy?.hide_personal_data === true ? { selectors: profile.privacy.selectors ?? [] } : null;
 }
 
 /**

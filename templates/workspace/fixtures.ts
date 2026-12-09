@@ -1,6 +1,7 @@
 // Managed by QA Pilot: rewritten at the start of every run, so changes here are lost.
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { test as base, expect, type BrowserContext, type Page, type Request } from '@playwright/test';
+import { privacyScript, speedScript, textScript } from './page-scripts.cjs';
 
 export { expect };
 
@@ -8,6 +9,8 @@ const list = (value: string | undefined) => (value ?? '').split(',').map((item) 
 const allowedOrigins = list(process.env.QA_PILOT_ALLOWED_ORIGINS);
 const forbiddenHosts = list(process.env.QA_PILOT_FORBIDDEN_HOSTS).map((host) => host.toLowerCase().replace(/^\*\./, ''));
 const hiddenSelectors: string[] = JSON.parse(process.env.QA_PILOT_HIDE_SELECTORS || '[]');
+const privacy: { selectors: string[] } | null = JSON.parse(process.env.QA_PILOT_PRIVACY || 'null');
+const textMode = process.env.QA_PILOT_TEXT_MODE as 'pseudo' | 'rtl' | undefined;
 
 function isForbiddenHost(hostname: string): boolean {
     const host = hostname.toLowerCase();
@@ -36,6 +39,16 @@ function recordBlocked(reason: string, url: string): void {
  * allowed origins) and hides development overlays.
  */
 async function prepareContext(context: BrowserContext): Promise<void> {
+    // How fast each page loads, read by qa-pilot evidence finish.
+    await context.addInitScript(speedScript);
+    if (privacy) {
+        // Email addresses, phone numbers and the profile's private elements are covered in screenshots and videos.
+        await context.addInitScript(privacyScript, privacy);
+    }
+    if (textMode) {
+        await context.addInitScript(textScript, { mode: textMode });
+    }
+
     await context.route('**/*', async (route) => {
         const request = route.request();
         let url: URL;

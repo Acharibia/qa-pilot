@@ -71,6 +71,8 @@ export function renderReport({ results, runDirectory }) {
     <div class="scenario-list">${ordered.map((scenario) => scenarioRow(scenario, media)).join('')}</div>
   </section>
 
+  ${speedSection(runDirectory)}
+
   <section aria-labelledby="scope-heading" class="hide-when-filtered two-column">
     <div>
       <h2 id="scope-heading">Not covered</h2>
@@ -339,6 +341,38 @@ function statusPill(status) {
 }
 
 /**
+ * The run's page speed, from speed.json (qa-pilot speed), when it was measured.
+ *
+ * @param {string} runDirectory
+ * @returns {string}
+ */
+function speedSection(runDirectory) {
+    let speed;
+    try {
+        speed = JSON.parse(readFileSync(join(runDirectory, 'speed.json'), 'utf8'));
+    } catch {
+        return '';
+    }
+    const seconds = (value) => (typeof value === 'number' ? `${(value / 1000).toFixed(1)} s` : '—');
+    const rows = speed.pages
+        .slice(0, 15)
+        .map(
+            (page) =>
+                `<tr><td><code>${escape(page.page)}</code></td><td>${page.loads}</td><td>${seconds(page.ttfb)}</td><td class="${page.rating === 'good' ? '' : 'bad'}">${seconds(page.lcp)}</td><td>${page.cls ?? '—'}</td><td>${page.rating === 'good' ? 'Good' : escape(`${capitalize(page.rating)}: ${page.because.join(', ')}`)}</td></tr>`,
+        )
+        .join('');
+    const slower = speed.slowerSince
+        .map((change) => `<li><code>${escape(change.page)}</code>: ${escape(change.figure)} ${change.figure === 'cls' ? `${change.before} → ${change.now}` : `${seconds(change.before)} → ${seconds(change.now)}`}</li>`)
+        .join('');
+    return `<section aria-labelledby="speed-heading" class="hide-when-filtered">
+    <h2 id="speed-heading">Page speed</h2>
+    <p class="lede">Median of each page's loads in this run: time to first byte, largest paint and layout shift.${speed.comparedWith ? ` Compared with ${escape(speed.comparedWith)}.` : ''}</p>
+    ${slower ? `<h4>Slower than last time</h4><ul class="plain">${slower}</ul>` : ''}
+    <table class="network"><thead><tr><th>Page</th><th>Loads</th><th>First byte</th><th>Largest paint</th><th>Layout shift</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+  </section>`;
+}
+
+/**
  * @param {string} kind
  */
 function findingLabel(kind) {
@@ -348,6 +382,7 @@ function findingLabel(kind) {
             'failed-request': 'Failed request',
             'slow-request': 'Slow request',
             'blocked-navigation': 'Blocked navigation',
+            performance: 'Page speed',
             accessibility: 'Accessibility',
             other: 'Other',
         }[kind] ?? kind

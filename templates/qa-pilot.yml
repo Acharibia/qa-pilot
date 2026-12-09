@@ -61,6 +61,15 @@ data:
 #   set: php artisan qa:time "{time}"
 #   reset: php artisan qa:time --reset
 
+# Cover personal data in screenshots and videos, for reports that are shared: email addresses and
+# phone numbers are covered automatically, and elements matching these selectors are blurred.
+# Claude still reads the page as it is; only what is recorded changes.
+privacy:
+  hide_personal_data: false
+  selectors: []
+#    - .member-name
+#    - "[data-private]"
+
 # Elements hidden in the test browser, such as a chat widget or a cookie banner that covers buttons.
 # Development overlays (Herd's badge) are hidden already; set hide_dev_overlays: false to keep them.
 hide_selectors: []

@@ -8,6 +8,7 @@ import {
     findProfileFile,
     hiddenSelectorsFor,
     loadProfile,
+    privacyFor,
     ProfileError,
     resolveEnvironment,
     resolveRole,
@@ -148,6 +149,7 @@ async function rerunFeature({ pluginRoot, profile, workspace, feature, flags, re
         QA_PILOT_OUTPUT_DIR: join(runDirectory, 'test-results'),
         QA_PILOT_HIDE_SELECTORS: JSON.stringify(hiddenSelectorsFor(profile)),
         QA_PILOT_SESSIONS: JSON.stringify(savedLoginsFor(profile, environmentName)),
+        QA_PILOT_PRIVACY: JSON.stringify(privacyFor(profile)),
     });
 
     if (!existsSync(jsonFile)) {

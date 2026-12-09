@@ -67,6 +67,20 @@ test.describe('Searching clubs', () => {
   ```
   Use `page.route`, not `page.context().route`, so the test never replaces the guard that keeps it inside the app.
 
+## Downloads
+
+Check a download's contents with `readDownload` from `../downloads`. It reads a PDF's text (`pages`, `text`), a CSV's `rows`, or plain `text`:
+
+```ts
+import { readDownload } from '../downloads';
+
+const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download PDF' }).click()]);
+const invoice = await readDownload(download);
+expect(invoice.kind).toBe('pdf');
+expect(invoice.text).toContain('GHS 1,234.50');
+expect(invoice.text).toContain('VOID');
+```
+
 ## Shared steps
 
 When several tests need the same set-up, such as creating the record they work on, put it in a helper file in the feature's folder (for example `qa/tests/<feature>/helpers.ts`, not ending in `.spec.ts`) and import it. Each test still creates its own data, with a unique name, and never depends on another test having run first. Keep assertions that a scenario promises in the test itself, not in a helper, so the scenario can be read in one file.

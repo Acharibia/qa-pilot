@@ -56,6 +56,13 @@ QA Pilot commands work from the app's folder (where `qa-pilot.yml` is) or any fo
 
   Expect a clear message, what was typed kept, nothing saved twice, and a working retry. `qa-pilot network reset` undoes it, and so does the next `run reset`.
 
+### Downloads, translations, speed and privacy
+
+- **Check what a download contains, not just that it arrived.** After a click that downloads, the output's `### Events` says `Downloaded file <name> to "<path>"`. Run `qa-pilot inspect "<path>"`. It gives a PDF's text page by page, a CSV's columns and rows, a picture's size, or an Office file's text, and lists anything that looks wrong: an empty file, a PDF with no text, a name that doesn't match the contents, uneven CSV rows, "undefined", "NaN" or a placeholder left in. Compare the contents with the screen: the same amounts, names, dates and totals, and the right state (a void stamp on a cancelled invoice, for example). Anything different is a bug.
+- **Translations:** `qa-pilot text pseudo` makes every text about 40% longer and accented, between ⟦ and ⟧. `qa-pilot text rtl` lays the page out right to left. Screenshot the feature's screens, and look for text that is cut off, overlapping or spilling out of its box, and for text without ⟦ ⟧ (it never goes through translation). Locators by name stop matching while it's on, so `qa-pilot run reset` afterwards. Include it when the app is or will be translated.
+- **Speed:** every page load is measured. `qa-pilot evidence finish` lists `slowPages` (slow first byte, slow largest paint, or layout shift). Before the report, run `qa-pilot speed`, which saves `speed.json` (shown in the report) and compares with the feature's last run. Put each slow page and each page slower than last time in `otherFindings` with kind `performance`. Local development servers are slower than real ones, so on a local environment report only big outliers.
+- **Privacy:** if the profile has `privacy.hide_personal_data: true`, email addresses and phone numbers are covered in screenshots and videos, and the profile's private elements are blurred. You still read the page as it is. If the tester plans to share reports and the app shows real people's data, suggest turning it on.
+
 ### Uploads
 
 - Sample files: `qa-pilot fixtures` lists them with full paths: a PDF, JPEG, PNG and WebP, a .txt and .csv, text named .png and an empty .pdf. `qa-pilot fixtures large --mb 11` makes an oversized file for checking size limits.
@@ -118,6 +125,8 @@ Cover, where they apply:
 - **network trouble** during a save: offline, a failing request, a slow one;
 - search: a different case (`accra`, `ACCRA`), part of a word, extra spaces, no matches. Also filter, sort and pagination, including that nothing repeats or goes missing between pages;
 - uploads and downloads (see "Uploads" above): each accepted type, a refused type, a file named with the wrong extension, an empty file and one over the size limit;
+- **what each download contains**, compared with the screen (see "Downloads, translations, speed and privacy" above);
+- longer translated text and right-to-left layout, when the app is or will be translated;
 - formatting of dates, times, money and long text (including one long unbroken word).
 
 Give each scenario a priority (P0 must work, P1 important, P2 nice to check) and link it to the acceptance criterion it covers. List what you will not cover and why. Name the test data the run will create, and **say which records the app can't delete**, because every rerun of the saved tests creates them again.

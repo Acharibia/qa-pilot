@@ -9,6 +9,7 @@ import {
     findProfileFile,
     hiddenSelectorsFor,
     loadProfile,
+    privacyFor,
     ProfileError,
     resolveEnvironment,
     resolveRole,
@@ -147,6 +148,7 @@ async function start({ pluginRoot, flags, profileFile }) {
         storageState,
         loggedOutMarkers: needsLogin ? loggedOutMarkers : [],
         hiddenSelectors: hiddenSelectorsFor(profile),
+        privacy: privacyFor(profile),
         status: 'running',
     };
 
@@ -217,6 +219,7 @@ async function resume({ pluginRoot, workspace, profileFile, id }) {
     const { profile } = loadProfile(profileFile);
     runRecord.loggedOutMarkers ??= runRecord.role ? DEFAULT_LOGGED_OUT_MARKERS : [];
     runRecord.hiddenSelectors ??= hiddenSelectorsFor(profile);
+    runRecord.privacy = privacyFor(profile);
     runRecord.status = 'running';
     runRecord.resumedAt = [...(runRecord.resumedAt ?? []), new Date().toISOString()];
     delete runRecord.stoppedAt;
@@ -321,6 +324,7 @@ function clearBrowserState(runRecord) {
     runRecord.extraBrowsers = [];
     runRecord.clock = null;
     runRecord.network = [];
+    runRecord.textMode = null;
 }
 
 /**
@@ -388,6 +392,7 @@ async function launchExploreSession({ pluginRoot, runRecord, label }) {
             QA_PILOT_OUTPUT_DIR: join(runRecord.runDirectory, `test-results${suffix}`),
             QA_PILOT_HIDE_SELECTORS: JSON.stringify(runRecord.hiddenSelectors ?? []),
             QA_PILOT_START_FILE: startFile,
+            QA_PILOT_PRIVACY: JSON.stringify(runRecord.privacy ?? null),
         }),
     });
     child.unref();

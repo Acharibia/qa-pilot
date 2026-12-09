@@ -50,6 +50,12 @@ Some bugs only show over time, with two people, or on a bad connection, and QA P
 
 Saved tests can do the same: there's an `asRole` fixture for a second user.
 
+Other checks come built in:
+- **Downloads:** QA Pilot checks what a download contains, not just that it arrived. `qa-pilot inspect` reads PDFs, CSVs, pictures and Office files, and flags empty files, missing text and placeholders left in. Saved tests use `readDownload` for the same check.
+- **Translations:** `qa-pilot text pseudo` stretches and accents every text, so cut-off or untranslated text shows up, and `text rtl` lays the page out right to left.
+- **Speed:** every page load is timed, and `qa-pilot speed` lists slow pages and pages slower than the feature's last run. The report shows them.
+- **Privacy:** set `privacy.hide_personal_data` in `qa-pilot.yml` to cover email addresses, phone numbers and chosen elements in screenshots and videos.
+
 Rather show a flow than describe it? `qa-pilot record` opens Playwright's recorder, logged in. You click through once, and Claude builds the plan from your recording, adding the edge cases.
 
 If the role can't open the feature's page (a 401 or 403), or the saved login has expired, QA Pilot says so before testing starts, instead of reporting it as a bug. Each finished case is saved as it goes, so a run that stops half way can be picked up again (`qa-pilot run resume`).
@@ -81,12 +87,12 @@ QA Pilot only opens your app's own environments (plus any `allowed_origins` you 
 Everything QA Pilot does happens on your computer, through Claude Code. It has no server of its own, collects no analytics and sends nothing to its author.
 
 **What it downloads**, once, during `/qa-pilot:setup` (`qa-pilot doctor --fix`) or when Claude Code installs the plugin:
-- the Node packages listed in `package.json` and pinned in `package-lock.json` (`@playwright/test`, `@playwright/cli`, `yaml`, `ajv`), with `npm install` from the npm registry;
+- the Node packages listed in `package.json` and pinned in `package-lock.json` (`@playwright/test`, `@playwright/cli`, `yaml`, `ajv`, and Mozilla's `pdfjs-dist` for reading PDFs), with `npm install` from the npm registry;
 - Chromium for Playwright (about 300 MB), with `playwright install chromium` from Playwright's download servers, into Playwright's usual browser folder (for example `~/Library/Caches/ms-playwright` on macOS).
 
 **What it connects to** while testing: only the app you test, at the environment URLs in your `qa-pilot.yml`, plus any `allowed_origins` you list there (such as a sign-in provider). The test browser blocks every other site for page navigation, and never opens the hosts in `forbidden_hosts`. Like any page, the app itself may load scripts or images from elsewhere.
 
-**What it runs** on your computer: Node scripts in `bin/` and `scripts/`, Playwright, its recorder and `playwright-cli` (the bundled packages), the system `zip` command (for traces and shared reports), `git` and `gh` to read a change in the app's code (read-only, only for `qa-pilot changes`) on macOS, `osascript` to bring the test browser's window to the front, and the `server_clock` commands you put in `qa-pilot.yml` (only with `qa-pilot clock … --server`, which Claude asks you about first). Everything is readable source; nothing is compiled or minified.
+**What it runs** on your computer: Node scripts in `bin/` and `scripts/`, Playwright, its recorder and `playwright-cli` (the bundled packages), the system `zip` and `unzip` commands (for traces, shared reports and reading Office files), `git` and `gh` to read a change in the app's code (read-only, only for `qa-pilot changes`) on macOS, `osascript` to bring the test browser's window to the front, and the `server_clock` commands you put in `qa-pilot.yml` (only with `qa-pilot clock … --server`, which Claude asks you about first). Everything is readable source; nothing is compiled or minified.
 
 **What it stores:**
 - Saved logins (browser cookies and storage for each role you log in as), sample upload files and the like, in the plugin's data folder (`~/.claude/plugins/data/…`, or `~/.qa-pilot`). Session files are readable only by your user account. Claude Code removes the plugin's data folder when you uninstall the plugin; the `~/.qa-pilot` fallback, used only outside Claude Code, stays until you delete it.

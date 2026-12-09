@@ -6,7 +6,7 @@ export const ACTIVE_RUN_FILE = '.active-run.json';
 
 /**
  * Creates or refreshes the app's Playwright workspace next to its profile:
- * qa/playwright.config.ts, qa/tests/fixtures.ts and qa/tests/seed.spec.ts are rewritten
+ * qa/playwright.config.ts and QA Pilot's files in qa/tests/ (fixtures, seed, page scripts, downloads) are rewritten
  * every time; specs, tests and runs the tester or Claude wrote are left alone.
  *
  * @param {{ pluginRoot: string, profilePath: string }} options
@@ -23,6 +23,8 @@ export function ensureWorkspace({ pluginRoot, profilePath }) {
     copyFileSync(join(templates, 'playwright.config.ts'), join(workspace, 'playwright.config.ts'));
     copyFileSync(join(templates, 'fixtures.ts'), join(workspace, 'tests', 'fixtures.ts'));
     copyFileSync(join(templates, 'seed.spec.ts'), join(workspace, 'tests', 'seed.spec.ts'));
+    copyFileSync(join(templates, 'page-scripts.cjs'), join(workspace, 'tests', 'page-scripts.cjs'));
+    copyFileSync(join(templates, 'downloads.ts'), join(workspace, 'tests', 'downloads.ts'));
     for (const [template, target] of [
         ['README.md', 'README.md'],
         ['gitignore', '.gitignore'],

@@ -107,7 +107,7 @@ Values:
 - `status`: `passed`, `failed`, `blocked` or `skipped` (left out by the chosen depth).
 - `classification`: `app-bug`, `test-problem`, `environment` or `spec-unclear` when failed; otherwise `null`.
 - `severity` (failures only): `blocker` (stops the feature or loses data), `major` (wrong result, no workaround), `minor` (wrong but there's a workaround), `cosmetic`.
-- `otherFindings[].kind`: `console-error`, `failed-request`, `slow-request`, `blocked-navigation` (from `evidence/blocked.jsonl`), `accessibility` or `other`.
+- `otherFindings[].kind`: `console-error`, `failed-request`, `slow-request`, `blocked-navigation` (from `evidence/blocked.jsonl`), `performance` (a slow page, from `qa-pilot speed`), `accessibility` or `other`.
 - `test`: the generated test and how its check went: `stable` (passed every attempt), `flaky`, `failing` (couldn't be made to pass without weakening it) or `known-bug` (an app bug's test, marked `test.fail`); `null` when the scenario got no test.
 - `duplicateOf`: for a failure whose cause an earlier scenario already reported, that scenario's id (for example `"1.1"`); its `failure.summary` says where else it shows. Leave it out or `null` otherwise.
 - `blockedReason`: why a blocked scenario couldn't finish; `null` otherwise.

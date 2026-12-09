@@ -157,6 +157,7 @@
               "failed-request",
               "slow-request",
               "blocked-navigation",
+              "performance",
               "accessibility",
               "other"
             ]
